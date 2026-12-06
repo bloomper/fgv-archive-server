@@ -92,6 +92,38 @@ class FileTypesTest {
     }
 
     @Test
+    void acceptsHeicAndSafeSvgImagesButServesSvgOnlyAsADownload() throws IOException {
+        final Path heic = folder.resolve("IMG_0001.HEIC");
+        final Path svg = folder.resolve("logo.svg");
+
+        try (java.io.InputStream in = java.util.Objects.requireNonNull(getClass().getResourceAsStream("/image.heic"))) {
+            Files.write(heic, in.readAllBytes());
+        }
+        Files.writeString(svg, "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>");
+
+        assertThat(types.detect(heic, "IMG_0001.HEIC")).isEqualTo(new FileTypes.Detected(FileTypes.HEIC, "heic"));
+        assertThat(types.detect(svg, "logo.svg")).isEqualTo(new FileTypes.Detected(FileTypes.SVG, "svg"));
+        assertThat(FileTypes.isImage(FileTypes.HEIC)).isTrue();
+        assertThat(FileTypes.isInline(FileTypes.HEIC)).isTrue();
+        assertThat(FileTypes.isImage(FileTypes.SVG)).isTrue();
+        assertThat(FileTypes.isInline(FileTypes.SVG)).isFalse();
+        assertThat(FileTypes.servedType(FileTypes.SVG)).isEqualTo(FileTypes.OCTET_STREAM);
+    }
+
+    @Test
+    void refusesAnSvgWithAScriptOrAnExternalReference() throws IOException {
+        final Path script = Files.writeString(folder.resolve("script.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>");
+        final Path external = Files.writeString(folder.resolve("external.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"https://example.com/a.png\"/></svg>");
+
+        assertThatThrownBy(() -> types.detect(script, "script.svg")).isInstanceOf(BadRequestException.class)
+                .hasFieldOrPropertyWithValue("detailMessageCode", "error.file.svg");
+        assertThatThrownBy(() -> types.detect(external, "external.svg")).isInstanceOf(BadRequestException.class)
+                .hasFieldOrPropertyWithValue("detailMessageCode", "error.file.svg");
+    }
+
+    @Test
     void refusesOtherTypesWhateverTheirName() throws IOException {
         final Path program = folder.resolve("Partitur.pdf");
 

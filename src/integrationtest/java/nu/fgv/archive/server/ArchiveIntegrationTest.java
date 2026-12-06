@@ -348,6 +348,56 @@ class ArchiveIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aHeicScanIsServedInlineAndAnSvgOnlyAsADownloadBothWithPreviews() throws IOException {
+        final String versionId = manuscriptVersion(false);
+        final Path heic = folder.resolve("Sida 2.heic");
+        final Path svg = Files.writeString(folder.resolve("Logga.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 3\"><rect width=\"4\" height=\"3\"/></svg>");
+
+        try (java.io.InputStream in = java.util.Objects.requireNonNull(getClass().getResourceAsStream("/image.heic"))) {
+            Files.write(heic, in.readAllBytes());
+        }
+
+        final String heicId = addFile(versionId, heic, null, null, null);
+        final String svgId = addFile(versionId, svg, null, null, null);
+
+        assertThat(fileProcessor.processPending()).isEqualTo(2);
+        graphQl(EDITOR)
+                .document("query($id: ID!) { file(id: $id) { contentType hasPreview processing } }")
+                .variable("id", heicId)
+                .execute()
+                .path("file.contentType").entity(String.class).isEqualTo("image/heic")
+                .path("file.processing").entity(String.class).isEqualTo("DONE")
+                .path("file.hasPreview").entity(Boolean.class).isEqualTo(nu.fgv.archive.server.util.image.ImageConversionTest.installed("heif-convert"));
+        graphQl(EDITOR)
+                .document("query($id: ID!) { file(id: $id) { contentType hasPreview processing } }")
+                .variable("id", svgId)
+                .execute()
+                .path("file.contentType").entity(String.class).isEqualTo("image/svg+xml")
+                .path("file.processing").entity(String.class).isEqualTo("DONE")
+                .path("file.hasPreview").entity(Boolean.class).isEqualTo(nu.fgv.archive.server.util.image.ImageConversionTest.installed("rsvg-convert"));
+
+        assertThat(get("/api/files/" + heicId, EDITOR, null).getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
+
+        final ResponseEntity<byte[]> file = get("/api/files/" + svgId, EDITOR, null);
+
+        assertThat(file.getHeaders().getContentType()).hasToString("application/octet-stream");
+        assertThat(file.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("attachment");
+    }
+
+    @Test
+    void anSvgWithAScriptIsRejected() throws IOException {
+        final String versionId = manuscriptVersion(false);
+        final Path svg = Files.writeString(folder.resolve("Logga.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"alert(1)\"><rect/></svg>");
+
+        expectError(graphQl(EDITOR)
+                .document("mutation($input: FileAddInput!) { fileAdd(input: $input) { id } }")
+                .variable("input", Map.of("versionId", versionId, "uploadId", upload(EDITOR, svg)))
+                .execute(), "BAD_REQUEST");
+    }
+
+    @Test
     void aFileOfARefusedTypeIsRejected() throws IOException {
         final String versionId = manuscriptVersion(false);
         final Path program = Files.write(folder.resolve("Partitur.pdf"), SampleFiles.disallowed());

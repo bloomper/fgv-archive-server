@@ -16,6 +16,9 @@
 
 package nu.fgv.archive.server.processing;
 
+import lombok.extern.slf4j.Slf4j;
+import nu.fgv.archive.server.file.FileTypes;
+import nu.fgv.archive.server.util.image.ImageConversion;
 import org.apache.pdfbox.Loader;
 import org.apache.pdfbox.io.MemoryUsageSetting;
 import org.apache.pdfbox.io.RandomAccessReadBufferedFile;
@@ -46,11 +49,13 @@ import java.util.List;
 /**
  * Reads files for the archive: a PDF's page count and text page by page, and a first-page preview, with PDFBox; the
  * text of other documents with Tika; previews of images with ImageIO (WebP through TwelveMonkeys; a GIF by its first
- * frame).
+ * frame; HEIC/HEIF first turned into JPEG by libheif's {@code heif-convert}, SVG drawn by librsvg's
+ * {@code rsvg-convert}).
  *
  * @author Anders Jacobsson
  * @since 1.0
  */
+@Slf4j
 @Component
 public class ContentReader {
 
@@ -177,6 +182,40 @@ public class ContentReader {
             return clip(tika.parseToString(in));
         } catch (final TikaException e) {
             throw new IOException("Could not read the text: " + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * Writes a scaled-down copy of an image of the type as a PNG preview. A HEIC/HEIF or SVG that cannot be converted
+     * (a broken file, or the tool missing) gets no preview, rather than being tried again: the file is still served.
+     *
+     * @return false when there is no preview
+     */
+    public boolean imagePreview(final Path file, final String contentType, final Path preview) throws IOException {
+        final boolean svg = FileTypes.SVG.equals(contentType);
+
+        if (!svg && !FileTypes.HEIC.equals(contentType) && !FileTypes.HEIF.equals(contentType)) {
+            return imagePreview(file, preview);
+        }
+
+        final byte[] raster;
+
+        try {
+            final byte[] content = Files.readAllBytes(file);
+
+            raster = svg ? ImageConversion.svgToPng(content, PREVIEW_WIDTH) : ImageConversion.heifToJpeg(content);
+        } catch (final IOException e) {
+            log.warn("No preview of {} ({}): {}", file.getFileName(), contentType, e.getMessage());
+            return false;
+        }
+
+        final Path converted = Files.createTempFile("preview", svg ? ".png" : ".jpg");
+
+        try {
+            Files.write(converted, raster);
+            return imagePreview(converted, preview);
+        } finally {
+            Files.deleteIfExists(converted);
         }
     }
 

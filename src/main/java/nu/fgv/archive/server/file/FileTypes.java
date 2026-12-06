@@ -17,12 +17,14 @@
 package nu.fgv.archive.server.file;
 
 import nu.fgv.archive.server.util.error.BadRequestException;
+import nu.fgv.archive.server.util.image.SafeSvg;
 import org.apache.tika.Tika;
 import org.apache.tika.io.TikaInputStream;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Locale;
@@ -33,7 +35,8 @@ import java.util.Set;
  * The types the archive accepts, checked by content with Apache Tika, never by name alone (product spec 4.3): PDF,
  * documents (DOC, DOCX, ODT, RTF, TXT, TeX), notation (MusicXML, MuseScore, Sibelius, Finale, Dorico, and by configuration
  * NoteWorthy, Guitar Pro, Capella), MIDI and images (JPEG, PNG,
- * WebP, GIF, TIFF). Notation formats that Tika does not know are accepted by their extension only when their content is a zip
+ * WebP, GIF, TIFF, HEIC/HEIF, SVG; an SVG only when {@link SafeSvg} finds it free of script and external references).
+ * Notation formats that Tika does not know are accepted by their extension only when their content is a zip
  * archive, XML or unknown binary, never when it is something Tika recognises as another type.
  *
  * @author Anders Jacobsson
@@ -57,6 +60,13 @@ public class FileTypes {
     public static final String WEBP = "image/webp";
     public static final String GIF = "image/gif";
     public static final String TIFF = "image/tiff";
+    public static final String HEIC = "image/heic";
+    public static final String HEIF = "image/heif";
+    public static final String SVG = SafeSvg.MEDIA_TYPE;
+    /**
+     * The largest SVG taken: it is checked as text, in memory.
+     */
+    static final long MAX_SVG = 20L * 1024 * 1024;
 
     /**
      * Types Tika recognises, with the extension a file of the type gets when its name has none of the type's.
@@ -78,7 +88,10 @@ public class FileTypes {
             Map.entry(PNG, List.of("png")),
             Map.entry(WEBP, List.of("webp")),
             Map.entry(GIF, List.of("gif")),
-            Map.entry(TIFF, List.of("tif", "tiff"))
+            Map.entry(TIFF, List.of("tif", "tiff")),
+            Map.entry(HEIC, List.of("heic")),
+            Map.entry(HEIF, List.of("heif")),
+            Map.entry(SVG, List.of("svg"))
     );
     /**
      * Generic containers, accepted only with these extensions.
@@ -93,8 +106,11 @@ public class FileTypes {
             "application/x-tika-msoffice", DOC
     );
     private static final Set<String> TEXT_TYPES = Set.of(DOCX, DOC, ODT, RTF, TEXT, TEX, MUSICXML, "application/xml");
-    private static final Set<String> IMAGE_TYPES = Set.of(JPEG, PNG, WEBP, GIF, TIFF);
-    private static final Set<String> INLINE_TYPES = Set.of(PDF, JPEG, PNG, WEBP, GIF, TIFF);
+    private static final Set<String> IMAGE_TYPES = Set.of(JPEG, PNG, WEBP, GIF, TIFF, HEIC, HEIF, SVG);
+    /**
+     * Never SVG, which is XML that could carry script: it is only downloaded, as {@code application/octet-stream}.
+     */
+    private static final Set<String> INLINE_TYPES = Set.of(PDF, JPEG, PNG, WEBP, GIF, TIFF, HEIC, HEIF);
     /**
      * Binary formats a browser does not render, served with their own type.
      */
@@ -177,6 +193,9 @@ public class FileTypes {
 
         final List<String> known = KNOWN.get(detected);
 
+        if (SVG.equals(detected)) {
+            requireSafeSvg(file, name);
+        }
         if (known != null) {
             return new Detected(CANONICAL.getOrDefault(detected, detected), known.contains(extension) ? extension : known.getFirst());
         }
@@ -187,6 +206,12 @@ public class FileTypes {
             return new Detected(detected, extension);
         }
         throw new BadRequestException("error.file.type", name, detected);
+    }
+
+    private static void requireSafeSvg(final Path file, final String name) throws IOException {
+        if (Files.size(file) > MAX_SVG || !SafeSvg.isSafe(Files.readAllBytes(file))) {
+            throw new BadRequestException("error.file.svg", name);
+        }
     }
 
     /**

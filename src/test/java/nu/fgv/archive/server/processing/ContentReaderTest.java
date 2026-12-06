@@ -144,6 +144,42 @@ class ContentReaderTest {
         assertThat(ImageIO.read(preview.toFile()).getWidth()).isEqualTo(1);
     }
 
+    @Test
+    void aHeicGetsAPreview() throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(nu.fgv.archive.server.util.image.ImageConversionTest.installed("heif-convert"),
+                "heif-convert is not installed");
+
+        final Path heic = Files.write(folder.resolve("IMG_0001.heic"), nu.fgv.archive.server.util.image.ImageConversionTest.heic());
+        final Path preview = folder.resolve("heic-preview.png");
+
+        assertThat(reader.imagePreview(heic, "image/heic", preview)).isTrue();
+        assertThat(ImageIO.read(preview.toFile()).getWidth()).isEqualTo(32);
+    }
+
+    @Test
+    void anSvgGetsAPreviewDrawnAtThePreviewWidth() throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(nu.fgv.archive.server.util.image.ImageConversionTest.installed("rsvg-convert"),
+                "rsvg-convert is not installed");
+
+        final Path svg = Files.writeString(folder.resolve("logo.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 3\"><rect width=\"4\" height=\"3\" fill=\"red\"/></svg>");
+        final Path preview = folder.resolve("svg-preview.png");
+
+        assertThat(reader.imagePreview(svg, "image/svg+xml", preview)).isTrue();
+        assertThat(ImageIO.read(preview.toFile()).getWidth()).isEqualTo(ContentReader.PREVIEW_WIDTH);
+    }
+
+    @Test
+    void aHeicOrSvgThatCannotBeConvertedGetsNoPreviewInsteadOfFailing() throws IOException {
+        final Path heic = Files.write(folder.resolve("broken.heic"),
+                "\u0000\u0000\u0000\u0018ftypheic\u0000\u0000\u0000\u0000".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+        final Path svg = Files.writeString(folder.resolve("broken.svg"), "<svg");
+
+        assertThat(reader.imagePreview(heic, "image/heic", folder.resolve("a.png"))).isFalse();
+        assertThat(reader.imagePreview(svg, "image/svg+xml", folder.resolve("b.png"))).isFalse();
+        assertThat(folder.resolve("a.png")).doesNotExist();
+    }
+
     /**
      * A lossless WebP of one pixel.
      */

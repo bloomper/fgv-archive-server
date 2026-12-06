@@ -186,7 +186,7 @@ public class FileProcessor {
             return new Result(null, List.of(reader.text(work.file())), false, false);
         }
         if (FileTypes.isImage(work.contentType())) {
-            return new Result(null, List.of(), false, reader.imagePreview(work.file(), work.preview()));
+            return new Result(null, List.of(), false, reader.imagePreview(work.file(), work.contentType(), work.preview()));
         }
         return new Result(null, List.of(), false, false);
     }

@@ -17,7 +17,9 @@ Users reach the files of published versions outside the trash, and open those of
 == File
 
 The file as it was uploaded, for reading in the page or, with `download=true`, as an attachment.
-Only PDFs and raster images (PNG, JPEG, WebP, GIF, TIFF) are ever served `inline`; every other type is an `attachment`, and XML, text, RTF and notation formats are sent as `application/octet-stream`.
+Only PDFs and raster images (PNG, JPEG, WebP, GIF, TIFF, HEIC/HEIF) are ever served `inline`; every other type is an `attachment`, and XML (SVG too), text, RTF and notation formats are sent as `application/octet-stream`.
+An SVG with scripts, event handlers, embedded documents, a DOCTYPE or references outside the image is refused at upload.
+Browsers cannot show TIFF and HEIC/HEIF, nor is an SVG shown, so what the pages show of an image is its PNG preview: the worker makes one of every image, HEIC/HEIF through libheif and SVG through librsvg; one it cannot convert gets no preview and is still served.
 Every answer carries `Content-Security-Policy: sandbox; default-src 'none'` and `X-Content-Type-Options: nosniff`, so nothing in a file runs in the browser.
 It honours `Range` requests, so that pdf.js loads a PDF page by page.
 A fetch of the whole file, or of a range from its first byte, counts as a download, whatever `download` says; the other ranges a reader asks for do not, and the same user or link fetching the same file again within five minutes counts once.

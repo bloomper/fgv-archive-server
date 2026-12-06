@@ -49,8 +49,7 @@ import java.util.List;
 /**
  * Reads files for the archive: a PDF's page count and text page by page, and a first-page preview, with PDFBox; the
  * text of other documents with Tika; previews of images with ImageIO (WebP through TwelveMonkeys; a GIF by its first
- * frame; HEIC/HEIF first turned into JPEG by libheif's {@code heif-convert}, SVG drawn by librsvg's
- * {@code rsvg-convert}).
+ * frame; HEIC/HEIF first turned into JPEG by libheif's {@code heif-convert}). An SVG needs none: it is its own preview.
  *
  * @author Anders Jacobsson
  * @since 1.0
@@ -186,30 +185,27 @@ public class ContentReader {
     }
 
     /**
-     * Writes a scaled-down copy of an image of the type as a PNG preview. A HEIC/HEIF or SVG that cannot be converted
-     * (a broken file, or the tool missing) gets no preview, rather than being tried again: the file is still served.
+     * Writes a scaled-down copy of a raster image of the type as a PNG preview (an SVG is its own). A HEIC/HEIF that
+     * cannot be converted (a broken file, or the tool missing) gets no preview, rather than being tried again: the file
+     * is still served.
      *
      * @return false when there is no preview
      */
     public boolean imagePreview(final Path file, final String contentType, final Path preview) throws IOException {
-        final boolean svg = FileTypes.SVG.equals(contentType);
-
-        if (!svg && !FileTypes.HEIC.equals(contentType) && !FileTypes.HEIF.equals(contentType)) {
+        if (!FileTypes.HEIC.equals(contentType) && !FileTypes.HEIF.equals(contentType)) {
             return imagePreview(file, preview);
         }
 
         final byte[] raster;
 
         try {
-            final byte[] content = Files.readAllBytes(file);
-
-            raster = svg ? ImageConversion.svgToPng(content, PREVIEW_WIDTH) : ImageConversion.heifToJpeg(content);
+            raster = ImageConversion.heifToJpeg(Files.readAllBytes(file));
         } catch (final IOException e) {
             log.warn("No preview of {} ({}): {}", file.getFileName(), contentType, e.getMessage());
             return false;
         }
 
-        final Path converted = Files.createTempFile("preview", svg ? ".png" : ".jpg");
+        final Path converted = Files.createTempFile("preview", ".jpg");
 
         try {
             Files.write(converted, raster);

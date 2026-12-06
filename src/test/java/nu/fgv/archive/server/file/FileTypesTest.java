@@ -92,7 +92,7 @@ class FileTypesTest {
     }
 
     @Test
-    void acceptsHeicAndSafeSvgImagesButServesSvgOnlyAsADownload() throws IOException {
+    void acceptsHeicAndSafeSvgImagesAndShowsSvgInline() throws IOException {
         final Path heic = folder.resolve("IMG_0001.HEIC");
         final Path svg = folder.resolve("logo.svg");
 
@@ -106,8 +106,8 @@ class FileTypesTest {
         assertThat(FileTypes.isImage(FileTypes.HEIC)).isTrue();
         assertThat(FileTypes.isInline(FileTypes.HEIC)).isTrue();
         assertThat(FileTypes.isImage(FileTypes.SVG)).isTrue();
-        assertThat(FileTypes.isInline(FileTypes.SVG)).isFalse();
-        assertThat(FileTypes.servedType(FileTypes.SVG)).isEqualTo(FileTypes.OCTET_STREAM);
+        assertThat(FileTypes.isInline(FileTypes.SVG)).isTrue();
+        assertThat(FileTypes.servedType(FileTypes.SVG)).isEqualTo("image/svg+xml");
     }
 
     @Test

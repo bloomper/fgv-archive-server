@@ -55,6 +55,7 @@ import static org.springframework.restdocs.payload.PayloadDocumentation.response
 import static org.springframework.restdocs.request.RequestDocumentation.parameterWithName;
 import static org.springframework.restdocs.request.RequestDocumentation.pathParameters;
 import static org.springframework.restdocs.request.RequestDocumentation.queryParameters;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -152,6 +153,26 @@ class FileHttpApiTest extends AbstractApiTest {
                 .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "application/octet-stream"))
                 .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, startsWith("attachment")))
                 .andExpect(header().string("Content-Security-Policy", "sandbox; default-src 'none'"));
+    }
+
+    @Test
+    void anSvgIsShownInlineAsItsOwnPreviewRunningNothing() throws Exception {
+        final Path svg = Files.writeString(folder.resolve("logo.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 1\"><rect width=\"2\" height=\"1\" style=\"fill: red\"/></svg>");
+        final StoredFile stored = new StoredFile(3L, uuid(3), svg, folder.resolve("missing.png"), "Logo.svg", "image/svg+xml", false, true);
+
+        when(fileService.open(uuid(3))).thenReturn(stored);
+
+        for (final String path : List.of("/api/files/{id}", "/api/files/{id}/preview")) {
+            mockMvc.perform(get(path, uuid(3)))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string(HttpHeaders.CONTENT_TYPE, "image/svg+xml"))
+                    .andExpect(header().string("X-Content-Type-Options", "nosniff"))
+                    .andExpect(header().string("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox"))
+                    .andExpect(content().bytes(Files.readAllBytes(svg)));
+        }
+        mockMvc.perform(get("/api/files/{id}", uuid(3)))
+                .andExpect(header().string(HttpHeaders.CONTENT_DISPOSITION, startsWith("inline")));
     }
 
     @Test

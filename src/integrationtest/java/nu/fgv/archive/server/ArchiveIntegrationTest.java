@@ -348,7 +348,7 @@ class ArchiveIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
-    void aHeicScanIsServedInlineAndAnSvgOnlyAsADownloadBothWithPreviews() throws IOException {
+    void aHeicScanIsServedInlineWithAPreviewAndAnSvgInlineAsItsOwnPreview() throws IOException {
         final String versionId = manuscriptVersion(false);
         final Path heic = folder.resolve("Sida 2.heic");
         final Path svg = Files.writeString(folder.resolve("Logga.svg"),
@@ -375,14 +375,20 @@ class ArchiveIntegrationTest extends AbstractIntegrationTest {
                 .execute()
                 .path("file.contentType").entity(String.class).isEqualTo("image/svg+xml")
                 .path("file.processing").entity(String.class).isEqualTo("DONE")
-                .path("file.hasPreview").entity(Boolean.class).isEqualTo(nu.fgv.archive.server.util.image.ImageConversionTest.installed("rsvg-convert"));
+                .path("file.hasPreview").entity(Boolean.class).isEqualTo(true);
 
         assertThat(get("/api/files/" + heicId, EDITOR, null).getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
 
         final ResponseEntity<byte[]> file = get("/api/files/" + svgId, EDITOR, null);
 
-        assertThat(file.getHeaders().getContentType()).hasToString("application/octet-stream");
-        assertThat(file.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("attachment");
+        assertThat(file.getHeaders().getContentType()).hasToString("image/svg+xml");
+        assertThat(file.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
+        assertThat(file.getHeaders().getFirst("Content-Security-Policy")).isEqualTo("default-src 'none'; style-src 'unsafe-inline'; sandbox");
+
+        final ResponseEntity<byte[]> preview = get("/api/files/" + svgId + "/preview", EDITOR, null);
+
+        assertThat(preview.getHeaders().getContentType()).hasToString("image/svg+xml");
+        assertThat(preview.getBody()).isEqualTo(Files.readAllBytes(svg));
     }
 
     @Test

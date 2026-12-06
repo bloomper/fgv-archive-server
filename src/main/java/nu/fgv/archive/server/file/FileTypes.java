@@ -108,9 +108,10 @@ public class FileTypes {
     private static final Set<String> TEXT_TYPES = Set.of(DOCX, DOC, ODT, RTF, TEXT, TEX, MUSICXML, "application/xml");
     private static final Set<String> IMAGE_TYPES = Set.of(JPEG, PNG, WEBP, GIF, TIFF, HEIC, HEIF, SVG);
     /**
-     * Never SVG, which is XML that could carry script: it is only downloaded, as {@code application/octet-stream}.
+     * SVG too: only one {@link SafeSvg} finds free of script and external references is ever taken, and it is served
+     * with {@link SafeSvg#CONTENT_SECURITY_POLICY}, so that opened on its own it runs nothing and loads nothing.
      */
-    private static final Set<String> INLINE_TYPES = Set.of(PDF, JPEG, PNG, WEBP, GIF, TIFF, HEIC, HEIF);
+    private static final Set<String> INLINE_TYPES = Set.of(PDF, JPEG, PNG, WEBP, GIF, TIFF, HEIC, HEIF, SVG);
     /**
      * Binary formats a browser does not render, served with their own type.
      */
@@ -154,8 +155,9 @@ public class FileTypes {
     }
 
     /**
-     * Whether a file of this type may be shown in the browser: PDFs, for pdf.js, and raster images. Every other type is
-     * only ever downloaded, since a browser could run what is in it (an XHTML script in XML, say).
+     * Whether a file of this type may be shown in the browser: PDFs, for pdf.js, and images, SVG included (checked when
+     * it was taken, and sandboxed when served). Every other type is only ever downloaded, since a browser could run what
+     * is in it (an XHTML script in XML, say).
      */
     public static boolean isInline(final String contentType) {
         return INLINE_TYPES.contains(contentType);

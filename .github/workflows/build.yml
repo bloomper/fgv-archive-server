@@ -67,6 +67,24 @@ jobs:
           fi
       # Lint, unit and integration tests on pull requests and pushes alike.
       # Only this repository is checked out: the realm is the committed copy in src/integrationtest/resources.
+      # The image tests (previews of HEIC/HEIF and the image conversions) run libheif's heif-convert (with its HEVC
+      # decoder plugin) and librsvg's rsvg-convert, as the server's image has them; in CI those tests fail without them
+      # rather than being skipped. The runners' own Ubuntu mirror has crawled at a few kB/s: download from Azure's, with
+      # Ubuntu's as the fallback, and retry, as Spexflix does
+      - name: Install libheif and librsvg
+        timeout-minutes: 15
+        run: |
+          if [ -f /etc/apt/apt-mirrors.txt ]; then
+            printf '%s\n' http://azure.archive.ubuntu.com/ubuntu/ http://archive.ubuntu.com/ubuntu/ | sudo tee /etc/apt/apt-mirrors.txt
+          fi
+          apt=(sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=60)
+          for attempt in 1 2 3; do
+            timeout 180 "${apt[@]}" update && break
+            echo "apt-get update failed (attempt $attempt)"
+          done
+          "${apt[@]}" install -y --no-install-recommends libheif-examples libheif-plugin-libde265 librsvg2-bin
+          heif-convert --version || true
+          rsvg-convert --version
       - name: Build and test
         run: ./gradlew check
       - name: Publish test results

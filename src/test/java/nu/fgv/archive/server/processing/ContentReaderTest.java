@@ -20,13 +20,18 @@ import nu.fgv.archive.server.util.data.SampleFiles;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.IIOImage;
 import javax.imageio.ImageIO;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.Color;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Base64;
 import java.util.zip.CRC32;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -112,6 +117,81 @@ class ContentReaderTest {
         assertThat(ContentReader.readBounded(png).getWidth()).isLessThan(6000);
         assertThat(reader.imagePreview(png, folder.resolve("large-preview.png"))).isTrue();
         assertThat(ImageIO.read(folder.resolve("large-preview.png").toFile()).getWidth()).isEqualTo(ContentReader.PREVIEW_WIDTH);
+    }
+
+    @Test
+    void anAnimatedGifGetsAPreviewOfItsFirstFrame() throws IOException {
+        final Path gif = folder.resolve("animated.gif");
+        final Path preview = folder.resolve("animated-preview.png");
+
+        animatedGif(gif, Color.RED, Color.BLUE);
+
+        assertThat(reader.imagePreview(gif, preview)).isTrue();
+
+        final BufferedImage image = ImageIO.read(preview.toFile());
+
+        assertThat(new Color(image.getRGB(0, 0))).isEqualTo(Color.RED);
+    }
+
+    @Test
+    void aWebpGetsAPreview() throws IOException {
+        final Path webp = folder.resolve("pixel.webp");
+        final Path preview = folder.resolve("pixel-preview.png");
+
+        Files.write(webp, WEBP);
+
+        assertThat(reader.imagePreview(webp, preview)).isTrue();
+        assertThat(ImageIO.read(preview.toFile()).getWidth()).isEqualTo(1);
+    }
+
+    @Test
+    void aHeicGetsAPreview() throws IOException {
+        org.junit.jupiter.api.Assumptions.assumeTrue(nu.fgv.archive.server.util.image.ImageConversionTest.installed("heif-convert"),
+                "heif-convert is not installed");
+
+        final Path heic = Files.write(folder.resolve("IMG_0001.heic"), nu.fgv.archive.server.util.image.ImageConversionTest.heic());
+        final Path preview = folder.resolve("heic-preview.png");
+
+        assertThat(reader.imagePreview(heic, "image/heic", preview)).isTrue();
+        assertThat(ImageIO.read(preview.toFile()).getWidth()).isEqualTo(32);
+    }
+
+    @Test
+    void aHeicThatCannotBeConvertedGetsNoPreviewInsteadOfFailing() throws IOException {
+        final Path heic = Files.write(folder.resolve("broken.heic"),
+                "\u0000\u0000\u0000\u0018ftypheic\u0000\u0000\u0000\u0000".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+
+        assertThat(reader.imagePreview(heic, "image/heic", folder.resolve("a.png"))).isFalse();
+        assertThat(folder.resolve("a.png")).doesNotExist();
+    }
+
+    /**
+     * A lossless WebP of one pixel.
+     */
+    static final byte[] WEBP = Base64.getDecoder().decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==");
+
+    /**
+     * Writes a GIF with one frame of each colour.
+     */
+    static void animatedGif(final Path file, final Color... frames) throws IOException {
+        final ImageWriter writer = ImageIO.getImageWritersByFormatName("gif").next();
+
+        try (ImageOutputStream out = ImageIO.createImageOutputStream(file.toFile())) {
+            writer.setOutput(out);
+            writer.prepareWriteSequence(null);
+            for (final Color colour : frames) {
+                final BufferedImage frame = new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB);
+                final var graphics = frame.createGraphics();
+
+                graphics.setColor(colour);
+                graphics.fillRect(0, 0, 40, 30);
+                graphics.dispose();
+                writer.writeToSequence(new IIOImage(frame, null, null), null);
+            }
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
     }
 
     /**

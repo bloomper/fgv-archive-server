@@ -25,6 +25,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -301,6 +306,101 @@ class ArchiveIntegrationTest extends AbstractIntegrationTest {
         assertThat(get(path.replace("preview", "x"), null, null).getStatusCode().is4xxClientError()).isTrue();
         assertThat(get(path.replace(fileId, UUID.randomUUID().toString()), null, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         expectError(graphQl(EDITOR).document(query).variable("id", manuscriptId).execute(), "FORBIDDEN");
+    }
+
+    @Test
+    void anAnimatedGifScanIsAcceptedServedAsAGifAndPreviewed() throws IOException {
+        final String versionId = manuscriptVersion(false);
+        final Path gif = folder.resolve("Sida 1.gif");
+        final ImageWriter writer = ImageIO.getImageWritersByFormatName("gif").next();
+
+        try (ImageOutputStream out = ImageIO.createImageOutputStream(gif.toFile())) {
+            writer.setOutput(out);
+            writer.prepareWriteSequence(null);
+            writer.writeToSequence(new IIOImage(new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB), null, null), null);
+            writer.writeToSequence(new IIOImage(new BufferedImage(40, 30, BufferedImage.TYPE_INT_ARGB), null, null), null);
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
+
+        final String fileId = addFile(versionId, gif, null, null, null);
+
+        assertThat(fileProcessor.processPending()).isEqualTo(1);
+        graphQl(EDITOR)
+                .document("query($id: ID!) { file(id: $id) { contentType hasPreview role { id } } }")
+                .variable("id", fileId)
+                .execute()
+                .path("file.contentType").entity(String.class).isEqualTo("image/gif")
+                .path("file.hasPreview").entity(Boolean.class).isEqualTo(true)
+                .path("file.role.id").entity(String.class).isEqualTo(FileRole.SCAN.toString());
+
+        final ResponseEntity<byte[]> file = get("/api/files/" + fileId, EDITOR, null);
+
+        assertThat(file.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(file.getHeaders().getContentType()).hasToString("image/gif");
+        assertThat(file.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
+
+        final ResponseEntity<byte[]> preview = get("/api/files/" + fileId + "/preview", EDITOR, null);
+
+        assertThat(preview.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(preview.getHeaders().getContentType()).hasToString("image/png");
+    }
+
+    @Test
+    void aHeicScanIsServedInlineWithAPreviewAndAnSvgInlineAsItsOwnPreview() throws IOException {
+        final String versionId = manuscriptVersion(false);
+        final Path heic = folder.resolve("Sida 2.heic");
+        final Path svg = Files.writeString(folder.resolve("Logga.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 4 3\"><rect width=\"4\" height=\"3\"/></svg>");
+
+        try (java.io.InputStream in = java.util.Objects.requireNonNull(getClass().getResourceAsStream("/image.heic"))) {
+            Files.write(heic, in.readAllBytes());
+        }
+
+        final String heicId = addFile(versionId, heic, null, null, null);
+        final String svgId = addFile(versionId, svg, null, null, null);
+
+        assertThat(fileProcessor.processPending()).isEqualTo(2);
+        graphQl(EDITOR)
+                .document("query($id: ID!) { file(id: $id) { contentType hasPreview processing } }")
+                .variable("id", heicId)
+                .execute()
+                .path("file.contentType").entity(String.class).isEqualTo("image/heic")
+                .path("file.processing").entity(String.class).isEqualTo("DONE")
+                .path("file.hasPreview").entity(Boolean.class).isEqualTo(nu.fgv.archive.server.util.image.ImageConversionTest.installed("heif-convert"));
+        graphQl(EDITOR)
+                .document("query($id: ID!) { file(id: $id) { contentType hasPreview processing } }")
+                .variable("id", svgId)
+                .execute()
+                .path("file.contentType").entity(String.class).isEqualTo("image/svg+xml")
+                .path("file.processing").entity(String.class).isEqualTo("DONE")
+                .path("file.hasPreview").entity(Boolean.class).isEqualTo(true);
+
+        assertThat(get("/api/files/" + heicId, EDITOR, null).getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
+
+        final ResponseEntity<byte[]> file = get("/api/files/" + svgId, EDITOR, null);
+
+        assertThat(file.getHeaders().getContentType()).hasToString("image/svg+xml");
+        assertThat(file.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
+        assertThat(file.getHeaders().getFirst("Content-Security-Policy")).isEqualTo("default-src 'none'; style-src 'unsafe-inline'; sandbox");
+
+        final ResponseEntity<byte[]> preview = get("/api/files/" + svgId + "/preview", EDITOR, null);
+
+        assertThat(preview.getHeaders().getContentType()).hasToString("image/svg+xml");
+        assertThat(preview.getBody()).isEqualTo(Files.readAllBytes(svg));
+    }
+
+    @Test
+    void anSvgWithAScriptIsRejected() throws IOException {
+        final String versionId = manuscriptVersion(false);
+        final Path svg = Files.writeString(folder.resolve("Logga.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\" onload=\"alert(1)\"><rect/></svg>");
+
+        expectError(graphQl(EDITOR)
+                .document("mutation($input: FileAddInput!) { fileAdd(input: $input) { id } }")
+                .variable("input", Map.of("versionId", versionId, "uploadId", upload(EDITOR, svg)))
+                .execute(), "BAD_REQUEST");
     }
 
     @Test

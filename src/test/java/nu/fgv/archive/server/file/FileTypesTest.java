@@ -21,7 +21,10 @@ import nu.fgv.archive.server.util.error.BadRequestException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.Base64;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +65,62 @@ class FileTypesTest {
         assertThat(types.detect(text, "Anteckningar.txt")).isEqualTo(new FileTypes.Detected(FileTypes.TEXT, "txt"));
         // The content decides: a PDF named .doc is stored as a PDF
         assertThat(types.detect(pdf, "Trumpet 1.doc")).isEqualTo(new FileTypes.Detected(FileTypes.PDF, "pdf"));
+    }
+
+    @Test
+    void acceptsJpegPngWebpGifAndTiffImages() throws IOException {
+        final BufferedImage image = new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB);
+
+        for (final String format : new String[]{"jpg", "png", "gif", "tiff"}) {
+            ImageIO.write(image, format, folder.resolve("scan." + format).toFile());
+        }
+        Files.write(folder.resolve("scan.webp"),
+                Base64.getDecoder().decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=="));
+
+        assertThat(types.detect(folder.resolve("scan.jpg"), "scan.jpg")).isEqualTo(new FileTypes.Detected(FileTypes.JPEG, "jpg"));
+        assertThat(types.detect(folder.resolve("scan.png"), "scan.png")).isEqualTo(new FileTypes.Detected(FileTypes.PNG, "png"));
+        assertThat(types.detect(folder.resolve("scan.webp"), "scan.webp")).isEqualTo(new FileTypes.Detected(FileTypes.WEBP, "webp"));
+        assertThat(types.detect(folder.resolve("scan.gif"), "scan.gif")).isEqualTo(new FileTypes.Detected(FileTypes.GIF, "gif"));
+        assertThat(types.detect(folder.resolve("scan.tiff"), "scan.tiff")).isEqualTo(new FileTypes.Detected(FileTypes.TIFF, "tiff"));
+        // A GIF named as something else is stored as a GIF
+        assertThat(types.detect(folder.resolve("scan.gif"), "scan.png")).isEqualTo(new FileTypes.Detected(FileTypes.GIF, "gif"));
+        for (final String type : new String[]{FileTypes.JPEG, FileTypes.PNG, FileTypes.WEBP, FileTypes.GIF, FileTypes.TIFF}) {
+            assertThat(FileTypes.isImage(type)).isTrue();
+            assertThat(FileTypes.isInline(type)).isTrue();
+            assertThat(FileTypes.servedType(type)).isEqualTo(type);
+        }
+    }
+
+    @Test
+    void acceptsHeicAndSafeSvgImagesAndShowsSvgInline() throws IOException {
+        final Path heic = folder.resolve("IMG_0001.HEIC");
+        final Path svg = folder.resolve("logo.svg");
+
+        try (java.io.InputStream in = java.util.Objects.requireNonNull(getClass().getResourceAsStream("/image.heic"))) {
+            Files.write(heic, in.readAllBytes());
+        }
+        Files.writeString(svg, "<?xml version=\"1.0\"?>\n<svg xmlns=\"http://www.w3.org/2000/svg\"><rect width=\"1\" height=\"1\"/></svg>");
+
+        assertThat(types.detect(heic, "IMG_0001.HEIC")).isEqualTo(new FileTypes.Detected(FileTypes.HEIC, "heic"));
+        assertThat(types.detect(svg, "logo.svg")).isEqualTo(new FileTypes.Detected(FileTypes.SVG, "svg"));
+        assertThat(FileTypes.isImage(FileTypes.HEIC)).isTrue();
+        assertThat(FileTypes.isInline(FileTypes.HEIC)).isTrue();
+        assertThat(FileTypes.isImage(FileTypes.SVG)).isTrue();
+        assertThat(FileTypes.isInline(FileTypes.SVG)).isTrue();
+        assertThat(FileTypes.servedType(FileTypes.SVG)).isEqualTo("image/svg+xml");
+    }
+
+    @Test
+    void refusesAnSvgWithAScriptOrAnExternalReference() throws IOException {
+        final Path script = Files.writeString(folder.resolve("script.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><script>alert(1)</script></svg>");
+        final Path external = Files.writeString(folder.resolve("external.svg"),
+                "<svg xmlns=\"http://www.w3.org/2000/svg\"><image href=\"https://example.com/a.png\"/></svg>");
+
+        assertThatThrownBy(() -> types.detect(script, "script.svg")).isInstanceOf(BadRequestException.class)
+                .hasFieldOrPropertyWithValue("detailMessageCode", "error.file.svg");
+        assertThatThrownBy(() -> types.detect(external, "external.svg")).isInstanceOf(BadRequestException.class)
+                .hasFieldOrPropertyWithValue("detailMessageCode", "error.file.svg");
     }
 
     @Test

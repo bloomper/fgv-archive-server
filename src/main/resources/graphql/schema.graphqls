@@ -1129,6 +1129,6 @@ type SpexipediaFilePreview {
     id: ID!
     title: String!
     pages: Int
-    "A signed link to a PNG of the first page, valid for some hours; null without a preview."
+    "A signed link to a PNG of the first page (for an SVG, the SVG itself), valid for some hours; null without a preview."
     previewUrl: String
 }

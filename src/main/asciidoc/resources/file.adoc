@@ -17,7 +17,9 @@ Users reach the files of published versions outside the trash, and open those of
 == File
 
 The file as it was uploaded, for reading in the page or, with `download=true`, as an attachment.
-Only PDFs and raster images (PNG, JPEG, TIFF, WebP) are ever served `inline`; every other type is an `attachment`, and XML, text, RTF and notation formats are sent as `application/octet-stream`.
+Only PDFs and images (PNG, JPEG, WebP, GIF, TIFF, HEIC/HEIF, SVG) are ever served `inline`; every other type is an `attachment`, and XML, text, RTF and notation formats are sent as `application/octet-stream`.
+An SVG with scripts, event handlers, embedded documents, a DOCTYPE or references outside the image is refused at upload; one that passes is served as `image/svg+xml` with `Content-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; sandbox` (every other file with `sandbox; default-src 'none'`), so that opened on its own it keeps its styles but runs nothing and loads nothing.
+Browsers cannot show TIFF and HEIC/HEIF, so what the pages show of a raster image is its PNG preview: the worker makes one of every raster image, HEIC/HEIF through libheif; one it cannot convert gets no preview and is still served. An SVG stays a vector: it is its own preview.
 Every answer carries `Content-Security-Policy: sandbox; default-src 'none'` and `X-Content-Type-Options: nosniff`, so nothing in a file runs in the browser.
 It honours `Range` requests, so that pdf.js loads a PDF page by page.
 A fetch of the whole file, or of a range from its first byte, counts as a download, whatever `download` says; the other ranges a reader asks for do not, and the same user or link fetching the same file again within five minutes counts once.
@@ -28,7 +30,7 @@ operation::file-get[snippets='security,path-parameters,query-parameters,request-
 [[preview]]
 == Preview
 
-A PNG of a PDF's first page, or of an image, 600 pixels wide, made by the worker after the upload.
+A PNG of a PDF's first page, or of a raster image, 600 pixels wide, made by the worker after the upload; for an SVG the SVG itself, as `image/svg+xml`.
 `404 Not Found` until then, and for files without one (`File.hasPreview` in GraphQL).
 
 operation::file-preview-get[snippets='security,path-parameters,request-headers,http-request']

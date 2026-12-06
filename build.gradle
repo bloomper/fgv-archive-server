@@ -91,6 +91,8 @@ dependencies {
     implementation 'net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0'
     // Previews, page counts and the text of PDFs, page by page; the sample data's PDFs
     implementation 'org.apache.pdfbox:pdfbox:3.0.8'
+    // Previews of WebP images, which the JDK's ImageIO cannot read (it reads JPEG, PNG, GIF and TIFF)
+    implementation 'com.twelvemonkeys.imageio:imageio-webp:3.12.0'
     // The real type of every upload, and the text of source files (DOCX, ODT, RTF, TXT, MusicXML)
     implementation platform('org.apache.tika:tika-bom:4.2.0')
     implementation 'org.apache.tika:tika-core'

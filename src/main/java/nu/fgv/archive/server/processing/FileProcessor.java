@@ -89,7 +89,7 @@ public class FileProcessor {
 
     /**
      * Queues failed files, and PDFs without a page count or preview, again; and files whose preview has gone missing,
-     * e.g. after a restore without previews.
+     * e.g. after a restore without previews (an SVG is its own preview).
      * <p>
      * Returns nothing: ShedLock cannot lock a method returning a primitive, as it has no value to return when skipped.
      */
@@ -99,7 +99,7 @@ public class FileProcessor {
             int queued = repository.requeueIncomplete();
 
             for (final ArchiveFile file : repository.findByProcessingStatusAndHasPreviewTrue(ProcessingStatus.DONE)) {
-                if (!Files.isRegularFile(storage.preview(file))) {
+                if (!FileTypes.SVG.equals(file.getContentType()) && !Files.isRegularFile(storage.preview(file))) {
                     file.setProcessingStatus(ProcessingStatus.PENDING);
                     file.setProcessingAttempts(0);
                     queued++;
@@ -185,8 +185,12 @@ public class FileProcessor {
         if (FileTypes.hasExtractableText(work.contentType())) {
             return new Result(null, List.of(reader.text(work.file())), false, false);
         }
+        if (FileTypes.SVG.equals(work.contentType())) {
+            // Its own preview: shown as it is, a vector
+            return new Result(null, List.of(), false, true);
+        }
         if (FileTypes.isImage(work.contentType())) {
-            return new Result(null, List.of(), false, reader.imagePreview(work.file(), work.preview()));
+            return new Result(null, List.of(), false, reader.imagePreview(work.file(), work.contentType(), work.preview()));
         }
         return new Result(null, List.of(), false, false);
     }

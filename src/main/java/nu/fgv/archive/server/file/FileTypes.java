@@ -33,7 +33,7 @@ import java.util.Set;
  * The types the archive accepts, checked by content with Apache Tika, never by name alone (product spec 4.3): PDF,
  * documents (DOC, DOCX, ODT, RTF, TXT, TeX), notation (MusicXML, MuseScore, Sibelius, Finale, Dorico, and by configuration
  * NoteWorthy, Guitar Pro, Capella), MIDI and images (JPEG, PNG,
- * TIFF). Notation formats that Tika does not know are accepted by their extension only when their content is a zip
+ * WebP, GIF, TIFF). Notation formats that Tika does not know are accepted by their extension only when their content is a zip
  * archive, XML or unknown binary, never when it is something Tika recognises as another type.
  *
  * @author Anders Jacobsson
@@ -54,6 +54,8 @@ public class FileTypes {
     public static final String MIDI = "audio/midi";
     public static final String JPEG = "image/jpeg";
     public static final String PNG = "image/png";
+    public static final String WEBP = "image/webp";
+    public static final String GIF = "image/gif";
     public static final String TIFF = "image/tiff";
 
     /**
@@ -74,6 +76,8 @@ public class FileTypes {
             Map.entry(MIDI, List.of("mid", "midi")),
             Map.entry(JPEG, List.of("jpg", "jpeg")),
             Map.entry(PNG, List.of("png")),
+            Map.entry(WEBP, List.of("webp")),
+            Map.entry(GIF, List.of("gif")),
             Map.entry(TIFF, List.of("tif", "tiff"))
     );
     /**
@@ -89,8 +93,8 @@ public class FileTypes {
             "application/x-tika-msoffice", DOC
     );
     private static final Set<String> TEXT_TYPES = Set.of(DOCX, DOC, ODT, RTF, TEXT, TEX, MUSICXML, "application/xml");
-    private static final Set<String> IMAGE_TYPES = Set.of(JPEG, PNG, TIFF);
-    private static final Set<String> INLINE_TYPES = Set.of(PDF, JPEG, PNG, TIFF, "image/webp");
+    private static final Set<String> IMAGE_TYPES = Set.of(JPEG, PNG, WEBP, GIF, TIFF);
+    private static final Set<String> INLINE_TYPES = Set.of(PDF, JPEG, PNG, WEBP, GIF, TIFF);
     /**
      * Binary formats a browser does not render, served with their own type.
      */

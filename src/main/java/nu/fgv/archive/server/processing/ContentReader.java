@@ -45,7 +45,8 @@ import java.util.List;
 
 /**
  * Reads files for the archive: a PDF's page count and text page by page, and a first-page preview, with PDFBox; the
- * text of other documents with Tika; previews of images with ImageIO.
+ * text of other documents with Tika; previews of images with ImageIO (WebP through TwelveMonkeys; a GIF by its first
+ * frame).
  *
  * @author Anders Jacobsson
  * @since 1.0

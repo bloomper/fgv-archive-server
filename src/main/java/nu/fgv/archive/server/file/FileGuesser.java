@@ -47,7 +47,7 @@ public final class FileGuesser {
     private static final Set<String> SOURCE_EXTENSIONS = Set.of("docx", "odt", "rtf", "txt", "musicxml", "xml", "mxl",
             "mscz", "mscx", "sib", "mus", "musx", "dorico");
     private static final Set<String> AUDIO_EXTENSIONS = Set.of("mid", "midi");
-    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "tif", "tiff");
+    private static final Set<String> IMAGE_EXTENSIONS = Set.of("jpg", "jpeg", "png", "webp", "gif", "tif", "tiff");
     private static final Set<String> SCORE_WORDS = Set.of("partitur", "score", "fullscore", "full score", "dirigent", "conductor");
     private static final Set<String> MANUSCRIPT_WORDS = Set.of("manus", "manuskript", "manuscript", "script");
     private static final Set<String> SCAN_WORDS = Set.of("scan", "skanning", "skannad", "scanned", "inskannad");

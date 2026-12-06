@@ -25,6 +25,11 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import javax.imageio.IIOImage;
+import javax.imageio.ImageIO;
+import javax.imageio.ImageWriter;
+import javax.imageio.stream.ImageOutputStream;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -301,6 +306,45 @@ class ArchiveIntegrationTest extends AbstractIntegrationTest {
         assertThat(get(path.replace("preview", "x"), null, null).getStatusCode().is4xxClientError()).isTrue();
         assertThat(get(path.replace(fileId, UUID.randomUUID().toString()), null, null).getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         expectError(graphQl(EDITOR).document(query).variable("id", manuscriptId).execute(), "FORBIDDEN");
+    }
+
+    @Test
+    void anAnimatedGifScanIsAcceptedServedAsAGifAndPreviewed() throws IOException {
+        final String versionId = manuscriptVersion(false);
+        final Path gif = folder.resolve("Sida 1.gif");
+        final ImageWriter writer = ImageIO.getImageWritersByFormatName("gif").next();
+
+        try (ImageOutputStream out = ImageIO.createImageOutputStream(gif.toFile())) {
+            writer.setOutput(out);
+            writer.prepareWriteSequence(null);
+            writer.writeToSequence(new IIOImage(new BufferedImage(40, 30, BufferedImage.TYPE_INT_RGB), null, null), null);
+            writer.writeToSequence(new IIOImage(new BufferedImage(40, 30, BufferedImage.TYPE_INT_ARGB), null, null), null);
+            writer.endWriteSequence();
+        } finally {
+            writer.dispose();
+        }
+
+        final String fileId = addFile(versionId, gif, null, null, null);
+
+        assertThat(fileProcessor.processPending()).isEqualTo(1);
+        graphQl(EDITOR)
+                .document("query($id: ID!) { file(id: $id) { contentType hasPreview role { id } } }")
+                .variable("id", fileId)
+                .execute()
+                .path("file.contentType").entity(String.class).isEqualTo("image/gif")
+                .path("file.hasPreview").entity(Boolean.class).isEqualTo(true)
+                .path("file.role.id").entity(String.class).isEqualTo(FileRole.SCAN.toString());
+
+        final ResponseEntity<byte[]> file = get("/api/files/" + fileId, EDITOR, null);
+
+        assertThat(file.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(file.getHeaders().getContentType()).hasToString("image/gif");
+        assertThat(file.getHeaders().getFirst(HttpHeaders.CONTENT_DISPOSITION)).startsWith("inline");
+
+        final ResponseEntity<byte[]> preview = get("/api/files/" + fileId + "/preview", EDITOR, null);
+
+        assertThat(preview.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(preview.getHeaders().getContentType()).hasToString("image/png");
     }
 
     @Test

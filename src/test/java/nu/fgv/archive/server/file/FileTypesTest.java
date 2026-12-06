@@ -21,7 +21,10 @@ import nu.fgv.archive.server.util.error.BadRequestException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
 import java.io.IOException;
+import java.util.Base64;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -62,6 +65,30 @@ class FileTypesTest {
         assertThat(types.detect(text, "Anteckningar.txt")).isEqualTo(new FileTypes.Detected(FileTypes.TEXT, "txt"));
         // The content decides: a PDF named .doc is stored as a PDF
         assertThat(types.detect(pdf, "Trumpet 1.doc")).isEqualTo(new FileTypes.Detected(FileTypes.PDF, "pdf"));
+    }
+
+    @Test
+    void acceptsJpegPngWebpGifAndTiffImages() throws IOException {
+        final BufferedImage image = new BufferedImage(4, 3, BufferedImage.TYPE_INT_RGB);
+
+        for (final String format : new String[]{"jpg", "png", "gif", "tiff"}) {
+            ImageIO.write(image, format, folder.resolve("scan." + format).toFile());
+        }
+        Files.write(folder.resolve("scan.webp"),
+                Base64.getDecoder().decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA=="));
+
+        assertThat(types.detect(folder.resolve("scan.jpg"), "scan.jpg")).isEqualTo(new FileTypes.Detected(FileTypes.JPEG, "jpg"));
+        assertThat(types.detect(folder.resolve("scan.png"), "scan.png")).isEqualTo(new FileTypes.Detected(FileTypes.PNG, "png"));
+        assertThat(types.detect(folder.resolve("scan.webp"), "scan.webp")).isEqualTo(new FileTypes.Detected(FileTypes.WEBP, "webp"));
+        assertThat(types.detect(folder.resolve("scan.gif"), "scan.gif")).isEqualTo(new FileTypes.Detected(FileTypes.GIF, "gif"));
+        assertThat(types.detect(folder.resolve("scan.tiff"), "scan.tiff")).isEqualTo(new FileTypes.Detected(FileTypes.TIFF, "tiff"));
+        // A GIF named as something else is stored as a GIF
+        assertThat(types.detect(folder.resolve("scan.gif"), "scan.png")).isEqualTo(new FileTypes.Detected(FileTypes.GIF, "gif"));
+        for (final String type : new String[]{FileTypes.JPEG, FileTypes.PNG, FileTypes.WEBP, FileTypes.GIF, FileTypes.TIFF}) {
+            assertThat(FileTypes.isImage(type)).isTrue();
+            assertThat(FileTypes.isInline(type)).isTrue();
+            assertThat(FileTypes.servedType(type)).isEqualTo(type);
+        }
     }
 
     @Test

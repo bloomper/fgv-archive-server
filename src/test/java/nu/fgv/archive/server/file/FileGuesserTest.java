@@ -132,6 +132,8 @@ class FileGuesserTest {
         assertThat(guess("Manus.docx", MaterialKind.MANUSCRIPT).role().getUuid()).isEqualTo(FileRole.SOURCE);
         assertThat(guess("Melodi.mid", MaterialKind.ARRANGEMENT).role().getUuid()).isEqualTo(FileRole.REFERENCE_AUDIO);
         assertThat(guess("Sida 1.jpg", MaterialKind.MANUSCRIPT).role().getUuid()).isEqualTo(FileRole.SCAN);
+        assertThat(guess("Sida 2.gif", MaterialKind.MANUSCRIPT).role().getUuid()).isEqualTo(FileRole.SCAN);
+        assertThat(guess("Sida 3.webp", MaterialKind.MANUSCRIPT).role().getUuid()).isEqualTo(FileRole.SCAN);
         assertThat(guess("Inskannad trumpet.pdf", MaterialKind.ARRANGEMENT).role().getUuid()).isEqualTo(FileRole.SCAN);
         assertThat(guess("Cleopatra 1987.pdf", MaterialKind.MANUSCRIPT).role().getUuid()).isEqualTo(FileRole.MANUSCRIPT);
     }

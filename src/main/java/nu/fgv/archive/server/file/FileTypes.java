@@ -36,7 +36,8 @@ import java.util.Set;
  * documents (DOC, DOCX, ODT, RTF, TXT, TeX), notation (MusicXML, MuseScore, Sibelius, Finale, Dorico, and by configuration
  * NoteWorthy, Guitar Pro, Capella), MIDI and images (JPEG, PNG,
  * WebP, GIF, TIFF, HEIC/HEIF, SVG; an SVG only when {@link SafeSvg} finds it free of script and external references).
- * Notation formats that Tika does not know are accepted by their extension only when their content is a zip
+ * Working files (Photoshop, Illustrator, InDesign, CorelDRAW, DWG, Sibelius, Finale, Guitar Pro, spreadsheets, zip and a few
+ * more, see {@code KEPT}) are kept by content and extension, never shown. Notation formats that Tika does not know are accepted by their extension only when their content is a zip
  * archive, XML or unknown binary, never when it is something Tika recognises as another type.
  *
  * @author Anders Jacobsson
@@ -94,10 +95,33 @@ public class FileTypes {
             Map.entry(SVG, List.of("svg"))
     );
     /**
+     * Types Tika recognises that the archive keeps without showing: working files of the people who made a spex
+     * (design, layout, notation, spreadsheets, archives), accepted only with their own extensions and only downloaded.
+     * What Tika cannot tell from unknown binary, PostScript and Outlook messages are left out on purpose.
+     */
+    private static final Map<String, Set<String>> KEPT = Map.ofEntries(
+            Map.entry("application/x-sibelius", Set.of("sib")),
+            Map.entry("application/vnd.makemusic.notation", Set.of("musx")),
+            Map.entry("application/vnd.musician", Set.of("mus")),
+            Map.entry("application/x-guitar-pro", Set.of("gp", "gp3", "gp4", "gp5", "gpx")),
+            Map.entry("image/vnd.adobe.photoshop", Set.of("psd")),
+            Map.entry("application/illustrator", Set.of("ai")),
+            Map.entry("application/x-adobe-indesign", Set.of("indd")),
+            Map.entry("application/vnd.adobe.indesign-idml-package", Set.of("idml")),
+            Map.entry("application/coreldraw", Set.of("cdr")),
+            Map.entry("image/vnd.dwg", Set.of("dwg")),
+            Map.entry("image/bmp", Set.of("bmp")),
+            Map.entry("audio/mpeg", Set.of("mp3")),
+            Map.entry("text/csv", Set.of("csv")),
+            Map.entry("application/vnd.ms-excel", Set.of("xls")),
+            Map.entry("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", Set.of("xlsx")),
+            Map.entry("application/vnd.openxmlformats-officedocument.presentationml.presentation", Set.of("pptx"))
+    );
+    /**
      * Generic containers, accepted only with these extensions.
      */
     private static final Map<String, Set<String>> CONTAINERS = Map.of(
-            "application/zip", Set.of("mxl", "mscz", "dorico"),
+            "application/zip", Set.of("zip", "mxl", "mscz", "dorico"),
             "application/xml", Set.of("musicxml", "xml", "mscx"),
             OCTET_STREAM, Set.of("sib", "mus", "musx", "dorico")
     );
@@ -200,6 +224,14 @@ public class FileTypes {
         }
         if (known != null) {
             return new Detected(CANONICAL.getOrDefault(detected, detected), known.contains(extension) ? extension : known.getFirst());
+        }
+
+        // Tika's detection may carry parameters, as in "image/bmp; format=compressed"
+        final String base = detected.contains(";") ? detected.substring(0, detected.indexOf(';')).strip() : detected;
+        final Set<String> kept = KEPT.get(base);
+
+        if (kept != null && kept.contains(extension)) {
+            return new Detected(base, extension);
         }
 
         final Set<String> container = CONTAINERS.get(detected);

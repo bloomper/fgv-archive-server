@@ -137,6 +137,11 @@ public class MaterialGraphqlApi {
     }
 
     @QueryMapping
+    public List<VersionDto> unpublishedVersions() {
+        return materialService.unpublished();
+    }
+
+    @QueryMapping
     public List<VersionDto> recentVersions(@Argument final @Nullable Integer limit) {
         return materialService.recent(limit == null ? 12 : limit);
     }
@@ -280,6 +285,11 @@ public class MaterialGraphqlApi {
     @MutationMapping
     public VersionDto versionPublish(@Argument final UUID id, @Argument final boolean published) {
         return materialService.publishVersion(id, published);
+    }
+
+    @MutationMapping
+    public int versionsPublish(@Argument final @Nullable List<UUID> ids, @Argument final @Nullable MaterialKind kind) {
+        return materialService.publishVersions(ids, kind);
     }
 
     @MutationMapping

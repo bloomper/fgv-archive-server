@@ -51,6 +51,15 @@ public interface MaterialVersionRepository extends JpaRepository<MaterialVersion
     List<MaterialVersion> findRecentListed(Pageable pageable);
 
     /**
+     * Unpublished versions outside the trash, oldest first.
+     */
+    @Query("""
+            SELECT v FROM MaterialVersion v LEFT JOIN v.manuscript m LEFT JOIN v.arrangement a
+            WHERE v.published = false AND v.trashedAt IS NULL AND m.trashedAt IS NULL AND a.trashedAt IS NULL
+            ORDER BY v.id ASC""")
+    List<MaterialVersion> findUnpublishedListed();
+
+    /**
      * Versions changed most recently, in or out of the trash, for editors.
      */
     @Query("SELECT v FROM MaterialVersion v ORDER BY v.lastModifiedAt DESC, v.id DESC")

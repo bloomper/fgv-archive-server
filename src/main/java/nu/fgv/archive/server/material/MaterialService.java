@@ -81,6 +81,10 @@ public class MaterialService {
     static final int MAX_INSTRUMENT_COUNT = 99;
     static final int MAX_MODULATIONS = 20;
     /**
+     * The most versions one call publishes by id.
+     */
+    static final int MAX_BULK = 1_000;
+    /**
      * Recommended first, then the newest by date, then by creation.
      */
     static final Comparator<MaterialVersion> VERSION_ORDER = Comparator
@@ -733,13 +737,59 @@ public class MaterialService {
 
         final MaterialVersion version = versionEntity(id);
 
+        setPublished(version, published);
+        return MaterialDtos.toDto(version, caller);
+    }
+
+    /**
+     * EDITOR. Publishes the versions given, or without ids every unpublished version outside the trash (of the kind,
+     * when given), each as {@link #publishVersion(UUID, boolean)} does (audit log). Versions already published, in the
+     * trash, or without files and not a book's ({@link MaterialVersion#isBulkPublishable()}) are left as they are.
+     * Returns how many were published.
+     */
+    @Transactional
+    public int publishVersions(final @Nullable List<UUID> ids, final @Nullable MaterialKind kind) {
+        callerService.current().requireEditor();
+        if (ids != null && ids.size() > MAX_BULK) {
+            throw new BadRequestException("error.version.tooMany", MAX_BULK);
+        }
+
+        final List<MaterialVersion> versions = ids == null ? versionRepository.findUnpublishedListed()
+                : ids.stream().distinct().map(this::versionEntity).toList();
+        int published = 0;
+
+        for (final MaterialVersion version : versions) {
+            if (!version.isPublished() && !version.isInTrash() && version.isBulkPublishable()
+                    && (kind == null || version.getKind() == kind)) {
+                setPublished(version, true);
+                published++;
+            }
+        }
+        return published;
+    }
+
+    /**
+     * EDITOR. Unpublished versions outside the trash that publishing many at once takes (with files, or a book's),
+     * oldest first, e.g. what an import brought.
+     */
+    @Transactional(readOnly = true)
+    public List<VersionDto> unpublished() {
+        final Caller caller = callerService.current();
+
+        caller.requireEditor();
+        return versionRepository.findUnpublishedListed().stream()
+                .filter(MaterialVersion::isBulkPublishable)
+                .map(version -> MaterialDtos.toDto(version, caller))
+                .toList();
+    }
+
+    private void setPublished(final MaterialVersion version, final boolean published) {
         if (version.isPublished() != published) {
             version.setPublished(published);
             version.setPublishedAt(published ? clock.instant() : null);
             auditService.record(published ? "PUBLISH" : "UNPUBLISH", "VERSION", version.getUuid(),
                     StoredText.of(published ? "audit.version.publish" : "audit.version.unpublish", version.getLabel(), parentTitle(version)));
         }
-        return MaterialDtos.toDto(version, caller);
     }
 
     @Transactional

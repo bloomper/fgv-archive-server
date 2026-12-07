@@ -132,4 +132,27 @@ class FileTypesTest {
         assertThatThrownBy(() -> types.detect(program, "Partitur.pdf")).isInstanceOf(BadRequestException.class);
         assertThatThrownBy(() -> types.detect(program, "Partitur.sib")).isInstanceOf(BadRequestException.class);
     }
+
+    @Test
+    void keepsWorkingFilesByContentAndExtensionButNotPostScript() throws IOException {
+        final Path psd = folder.resolve("Affisch.psd");
+        final Path zip = folder.resolve("Underlag.zip");
+        final Path eps = folder.resolve("Logga.eps");
+
+        Files.write(psd, new byte[]{'8', 'B', 'P', 'S', 0, 1, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 4, 0, 0, 0, 4, 0, 8, 0, 3});
+        try (java.util.zip.ZipOutputStream out = new java.util.zip.ZipOutputStream(Files.newOutputStream(zip))) {
+            out.putNextEntry(new java.util.zip.ZipEntry("a.txt"));
+            out.write("a".getBytes(StandardCharsets.UTF_8));
+            out.closeEntry();
+        }
+        Files.writeString(eps, "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 10 10\n");
+
+        assertThat(types.detect(psd, "Affisch.psd")).isEqualTo(new FileTypes.Detected("image/vnd.adobe.photoshop", "psd"));
+        assertThat(types.detect(zip, "Underlag.zip")).isEqualTo(new FileTypes.Detected("application/zip", "zip"));
+        assertThat(FileTypes.isInline("image/vnd.adobe.photoshop")).isFalse();
+        assertThat(FileTypes.servedType("image/vnd.adobe.photoshop")).isEqualTo(FileTypes.OCTET_STREAM);
+        // The extension has to fit the content
+        assertThatThrownBy(() -> types.detect(psd, "Affisch.exe")).isInstanceOf(BadRequestException.class);
+        assertThatThrownBy(() -> types.detect(eps, "Logga.eps")).isInstanceOf(BadRequestException.class);
+    }
 }

@@ -754,10 +754,13 @@ class ArchiveIntegrationTest extends AbstractIntegrationTest {
                 .variable("spex", SPEX_ID)
                 .execute(), "FORBIDDEN");
         expectError(graphQl(NO_ACCESS).document("{ spexList { id } }").execute(), "FORBIDDEN");
-        expectError(graphQl(EDITOR)
-                .document("mutation($spex: ID!) { manuscriptCreate(input: {spexId: $spex}) { id } }")
-                .variable("spex", REVIVAL_ID)
-                .execute(), "BAD_REQUEST");
+    }
+
+    @Test
+    void aDocumentCanBelongToARevival() {
+        graphQl(EDITOR).document("mutation($spex: ID!) { manuscriptCreate(input: {spexId: $spex}) { spexId } }")
+                .variable("spex", REVIVAL_ID).execute()
+                .path("manuscriptCreate.spexId").entity(String.class).isEqualTo(REVIVAL_ID);
     }
 
     @Test

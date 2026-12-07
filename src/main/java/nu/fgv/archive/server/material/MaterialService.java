@@ -391,10 +391,17 @@ public class MaterialService {
         final Map<UUID, Integer> manuscripts = new HashMap<>();
         final Map<UUID, Integer> arrangements = new HashMap<>();
 
-        manuscriptRepository.findBySpexIdInOrderByIdAsc(new HashSet<>(familyOf.values())).stream()
+        final Set<UUID> roots = new HashSet<>(familyOf.values());
+        final Set<UUID> members = spexFamily.entrySet().stream()
+                .filter(entry -> roots.contains(entry.getValue()))
+                .map(Map.Entry::getKey)
+                .collect(Collectors.toCollection(HashSet::new));
+
+        members.addAll(roots);
+        manuscriptRepository.findBySpexIdInOrderByIdAsc(members).stream()
                 .filter(manuscript -> manuscript.getTrashedAt() == null && MaterialDtos.sees(caller, manuscript))
                 .filter(manuscript -> manuscript.getSpexId() != null)
-                .forEach(manuscript -> manuscripts.merge(manuscript.getSpexId(), 1, Integer::sum));
+                .forEach(manuscript -> manuscripts.merge(spexFamily.getOrDefault(manuscript.getSpexId(), manuscript.getSpexId()), 1, Integer::sum));
 
         final Set<UUID> familySpex = spexFamily.entrySet().stream()
                 .filter(entry -> familyOf.containsValue(entry.getValue()))
@@ -908,15 +915,10 @@ public class MaterialService {
     }
 
     /**
-     * An original spex: a document belongs to the original, not to a revival.
+     * The spex a document belongs to: an original or a revival.
      */
     private Spex original(final UUID spexId) {
-        final Spex spex = spexService.require(spexId);
-
-        if (spex.getParentId() != null) {
-            throw new BadRequestException("error.manuscript.revival");
-        }
-        return spex;
+        return spexService.require(spexId);
     }
 
     /**

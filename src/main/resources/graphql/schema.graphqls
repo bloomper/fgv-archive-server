@@ -31,7 +31,7 @@ type Query {
     file(id: ID!): File
     "USER. The most recently added and changed published versions; every version for EDITOR."
     recentVersions(limit: Int = 12): [Version!]!
-    "EDITOR. Unpublished versions outside the trash (neither the version nor its manuscript or arrangement trashed), oldest first: what waits to be published, e.g. after an import."
+    "EDITOR. Unpublished versions outside the trash (neither the version nor its manuscript or arrangement trashed) with files, or of a book (which may be recorded before it is scanned), oldest first: what waits to be published, e.g. after an import."
     unpublishedVersions: [Version!]!
     """
     USER. Spex, manuscripts, numbers and arrangements whose titles, authors, arrangers, original songs or credits match, and
@@ -114,8 +114,8 @@ type Mutation {
     versionPublish(id: ID!, published: Boolean!): Version!
     """
     EDITOR. Publishes the versions given (at most 1000), or without ids every unpublished version outside the trash, of
-    the kind when given, each as versionPublish does; versions already published or in the trash are left as they are.
-    Returns how many were published.
+    the kind when given, each as versionPublish does; versions already published, in the trash, or without files and not
+    of a book are left as they are. Returns how many were published.
     """
     versionsPublish(ids: [ID!], kind: MaterialKind): Int!
     "EDITOR. At most one version of a manuscript or arrangement is recommended; recommending one takes it from the others."

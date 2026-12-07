@@ -743,8 +743,9 @@ public class MaterialService {
 
     /**
      * EDITOR. Publishes the versions given, or without ids every unpublished version outside the trash (of the kind,
-     * when given), each as {@link #publishVersion(UUID, boolean)} does (audit log). Versions already published or in the
-     * trash are left as they are. Returns how many were published.
+     * when given), each as {@link #publishVersion(UUID, boolean)} does (audit log). Versions already published, in the
+     * trash, or without files and not a book's ({@link MaterialVersion#isBulkPublishable()}) are left as they are.
+     * Returns how many were published.
      */
     @Transactional
     public int publishVersions(final @Nullable List<UUID> ids, final @Nullable MaterialKind kind) {
@@ -758,7 +759,8 @@ public class MaterialService {
         int published = 0;
 
         for (final MaterialVersion version : versions) {
-            if (!version.isPublished() && !version.isInTrash() && (kind == null || version.getKind() == kind)) {
+            if (!version.isPublished() && !version.isInTrash() && version.isBulkPublishable()
+                    && (kind == null || version.getKind() == kind)) {
                 setPublished(version, true);
                 published++;
             }
@@ -767,7 +769,8 @@ public class MaterialService {
     }
 
     /**
-     * EDITOR. Unpublished versions outside the trash, oldest first, e.g. what an import brought, to publish at once.
+     * EDITOR. Unpublished versions outside the trash that publishing many at once takes (with files, or a book's),
+     * oldest first, e.g. what an import brought.
      */
     @Transactional(readOnly = true)
     public List<VersionDto> unpublished() {
@@ -775,6 +778,7 @@ public class MaterialService {
 
         caller.requireEditor();
         return versionRepository.findUnpublishedListed().stream()
+                .filter(MaterialVersion::isBulkPublishable)
                 .map(version -> MaterialDtos.toDto(version, caller))
                 .toList();
     }

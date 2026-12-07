@@ -162,6 +162,14 @@ public class MaterialVersion extends AbstractAuditable {
     }
 
     /**
+     * Whether publishing many at once takes it: it has files, or it is a book's, which may be recorded before it is
+     * scanned (spec 4.7). A version without files of any other document or arrangement is published on its own.
+     */
+    public boolean isBulkPublishable() {
+        return !files.isEmpty() || (manuscript != null && manuscript.getKind().isBook());
+    }
+
+    /**
      * Whether everyone with {@code USER} sees the version: published and not in the trash.
      */
     public boolean isListed() {

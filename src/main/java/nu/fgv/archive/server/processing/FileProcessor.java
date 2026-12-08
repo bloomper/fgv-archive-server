@@ -25,6 +25,7 @@ import nu.fgv.archive.server.file.FilePageRepository;
 import nu.fgv.archive.server.file.FileStorage;
 import nu.fgv.archive.server.file.FileTypes;
 import nu.fgv.archive.server.file.ProcessingStatus;
+import org.jspecify.annotations.Nullable;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -115,16 +116,37 @@ public class FileProcessor {
             repository.failExhausted(MAX_ATTEMPTS);
             return repository.findByProcessingStatusAndProcessingAttemptsLessThanOrderByIdAsc(ProcessingStatus.PENDING, MAX_ATTEMPTS,
                             PageRequest.of(0, BATCH)).stream()
-                    .map(file -> {
-                        file.setProcessingAttempts(file.getProcessingAttempts() + 1);
-                        return new Work(file.getId(), storage.file(file), storage.preview(file), file.getContentType(),
-                                file.getChecksum(), file.getProcessingAttempts());
-                    })
+                    // The attempt is counted when the file is taken up ({@link #begin}), not here: a batch is read one file at
+                    // a time, and a worker that dies on one must not have used up the attempts of the files after it
+                    .map(file -> new Work(file.getId(), storage.file(file), storage.preview(file), file.getContentType(),
+                            file.getChecksum(), file.getProcessingAttempts()))
                     .toList();
         }));
     }
 
-    private void process(final Work work) {
+    /**
+     * Counts an attempt on the file, in a transaction of its own and before it is read, so that a crash while reading it
+     * (the worker exits on running out of memory) is counted against this file only.
+     *
+     * @return the work with its attempt number, or null when the file has changed or is no longer waiting
+     */
+    private @Nullable Work begin(final Work queued) {
+        return transactionTemplate.execute(_ -> repository.findById(queued.fileId())
+                .filter(file -> file.getProcessingStatus() == ProcessingStatus.PENDING && unchanged(file, queued))
+                .map(file -> {
+                    file.setProcessingAttempts(file.getProcessingAttempts() + 1);
+                    return new Work(queued.fileId(), queued.file(), queued.preview(), queued.contentType(), queued.checksum(),
+                            file.getProcessingAttempts());
+                })
+                .orElse(null));
+    }
+
+    private void process(final Work queued) {
+        final Work work = begin(queued);
+
+        if (work == null) {
+            return;
+        }
         try {
             final Result result = read(work);
 

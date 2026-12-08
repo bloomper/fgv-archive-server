@@ -161,6 +161,8 @@ public class ContentReader {
 
             if (pages > 0) {
                 final PDFRenderer renderer = new PDFRenderer(document);
+                // A poster holds scans of hundreds of megapixels; the preview needs a few hundred pixels of them
+                renderer.setSubsamplingAllowed(true);
                 // Rotated pages render with their sides swapped, so the scale depends on both
                 final var box = document.getPage(0).getCropBox();
                 final float scale = previewScale(box.getWidth(), box.getHeight());

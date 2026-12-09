@@ -80,4 +80,10 @@ public interface ManuscriptRepository extends JpaRepository<Manuscript, Long> {
             SELECT DISTINCT m.spexId FROM Manuscript m JOIN m.versions v
             WHERE m.trashedAt IS NULL AND v.trashedAt IS NULL AND v.published = true""")
     List<UUID> findSpexWithPublished();
+
+    /**
+     * The spex that have a manuscript outside the trash, published or not.
+     */
+    @Query("SELECT DISTINCT m.spexId FROM Manuscript m WHERE m.trashedAt IS NULL AND m.spexId IS NOT NULL")
+    List<UUID> findSpexWithManuscript();
 }

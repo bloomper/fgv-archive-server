@@ -48,10 +48,14 @@ type Query {
     instruments: [Instrument!]!
     "USER. Guesses a file's role and instrument from its name, as an upload does."
     fileGuess(versionId: ID!, name: String!): FileGuess!
-    "EDITOR. Original spex without a manuscript with a published version, newest first."
-    missingManuscripts(categoryId: ID): [Spex!]!
-    "EDITOR. Numbers without an arrangement with a published version, by spex, newest spex first."
-    missingArrangements(categoryId: ID): [Number!]!
+    "EDITOR. Original spex without a manuscript outside the trash, newest first, narrowed by the filter; with unpublished, also those whose manuscripts have no published version."
+    missingManuscripts(filter: MissingFilter): [Spex!]!
+    """
+    EDITOR. Numbers without an arrangement, by spex, newest spex first, in the order of the show, narrowed by the filter;
+    with unpublished, also those whose arrangement has no published version. Numbers Spexipedia retired, and those whose
+    arrangement is in the trash (a number has one at most), are left out.
+    """
+    missingArrangements(filter: MissingFilter): [Number!]!
     "EDITOR. The caller's share links, newest first; with all, everyone's for ADMIN."
     shareLinks(all: Boolean = false): [ShareLink!]!
     """
@@ -226,6 +230,17 @@ input SpexFilter {
     q: String
     "Only spex (and their revivals) with material the caller sees."
     withMaterial: Boolean
+}
+
+"Narrows missingManuscripts and missingArrangements."
+input MissingFilter {
+    categoryId: ID
+    "An original spex: only it (missingManuscripts), or its numbers and its revivals' (missingArrangements)."
+    spexId: ID
+    "Text the title contains, regardless of case: the spex' (missingManuscripts) or the number's (missingArrangements)."
+    q: String
+    "Also what has a manuscript or an arrangement, but no published version of it. Without it, only what has none at all."
+    unpublished: Boolean = false
 }
 
 "A spex, copied from Spexipedia's change feed. A revival is a spex of its own, with its original as parent."

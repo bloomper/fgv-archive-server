@@ -96,8 +96,8 @@ public class SpexGraphqlApi {
     }
 
     @QueryMapping
-    public List<SpexDto> missingManuscripts(@Argument final @Nullable UUID categoryId) {
-        final List<UUID> ids = materialService.spexWithoutManuscript(categoryId);
+    public List<SpexDto> missingManuscripts(@Argument final MaterialService.@Nullable MissingFilter filter) {
+        final List<UUID> ids = materialService.spexWithoutManuscript(filter);
         final Map<UUID, SpexDto> spex = spexService.byIds(ids);
 
         return ids.stream().map(spex::get).filter(Objects::nonNull).toList();

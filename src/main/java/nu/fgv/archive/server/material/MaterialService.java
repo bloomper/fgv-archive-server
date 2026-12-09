@@ -57,6 +57,7 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
@@ -428,41 +429,66 @@ public class MaterialService {
     }
 
     /**
-     * Original spex without a manuscript that has a published version, newest first.
+     * Original spex without a manuscript outside the trash, newest first, narrowed by the filter; with
+     * {@code unpublished}, also those whose manuscripts have no published version.
      */
     @Transactional(readOnly = true)
-    public List<UUID> spexWithoutManuscript(final @Nullable UUID categoryId) {
+    public List<UUID> spexWithoutManuscript(final @Nullable MissingFilter filter) {
         callerService.current().requireEditor();
 
-        final Set<UUID> covered = new HashSet<>(manuscriptRepository.findSpexWithPublished());
+        final MissingFilter wanted = filter == null ? MissingFilter.NONE : filter;
+        final Set<UUID> covered = new HashSet<>(wanted.withUnpublished()
+                ? manuscriptRepository.findSpexWithPublished()
+                : manuscriptRepository.findSpexWithManuscript());
+        final @Nullable String q = wanted.text();
 
         return spexService.all().stream()
                 .filter(spex -> spex.parentId() == null && !covered.contains(spex.id()))
-                .filter(spex -> categoryId == null || categoryId.equals(spex.categoryId()))
+                .filter(spex -> wanted.categoryId() == null || wanted.categoryId().equals(spex.categoryId()))
+                .filter(spex -> wanted.spexId() == null || wanted.spexId().equals(spex.id()))
+                .filter(spex -> q == null || (spex.title() != null && spex.title().toLowerCase(Locale.ROOT).contains(q)))
                 .sorted(Comparator.comparing((SpexDto spex) -> spex.year() == null ? 0 : spex.year()).reversed())
                 .map(SpexDto::id)
                 .toList();
     }
 
     /**
-     * Numbers without an arrangement that has a published version, by spex, newest spex first.
+     * Numbers without an arrangement, by spex, newest spex first, in the order of the show, narrowed by the filter;
+     * with {@code unpublished}, also those whose arrangement has no published version. A number Spexipedia retired, or
+     * whose arrangement is in the trash, is left out: a number has one arrangement at most, so a new one cannot be made.
      */
     @Transactional(readOnly = true)
-    public List<UUID> numbersWithoutArrangement(final @Nullable UUID categoryId) {
+    public List<UUID> numbersWithoutArrangement(final @Nullable MissingFilter filter) {
         callerService.current().requireEditor();
 
-        final Set<UUID> covered = new HashSet<>(arrangementRepository.findNumbersWithPublished());
+        final MissingFilter wanted = filter == null ? MissingFilter.NONE : filter;
+        final Set<UUID> covered = new HashSet<>();
+
+        if (wanted.withUnpublished()) {
+            covered.addAll(arrangementRepository.findNumbersWithPublished());
+            covered.addAll(arrangementRepository.findNumbersWithTrashedArrangement());
+        } else {
+            covered.addAll(arrangementRepository.findNumbersWithArrangement());
+        }
+
         final Map<UUID, SpexDto> spex = spexService.all().stream()
                 .collect(Collectors.toMap(SpexDto::id, Function.identity()));
+        final @Nullable String q = wanted.text();
 
         return numberRepository.findAll().stream()
-                .filter(number -> !covered.contains(number.getUuid()))
-                .filter(number -> categoryId == null || (spex.containsKey(number.getSpexId()) && categoryId.equals(spex.get(number.getSpexId()).categoryId())))
+                .filter(number -> !number.isRetired() && !covered.contains(number.getUuid()))
+                .filter(number -> {
+                    final @Nullable SpexDto dto = spex.get(number.getSpexId());
+
+                    return (wanted.categoryId() == null || (dto != null && wanted.categoryId().equals(dto.categoryId())))
+                            && (wanted.spexId() == null || (dto != null && wanted.spexId().equals(dto.familyId())));
+                })
+                .filter(number -> q == null || number.getTitle().toLowerCase(Locale.ROOT).contains(q))
                 .sorted(Comparator.comparing((SpexNumber number) -> {
                     final var dto = spex.get(number.getSpexId());
 
                     return dto == null || dto.year() == null ? 0 : dto.year();
-                }).reversed().thenComparing(SpexNumber::getSpexId).thenComparing(SpexNumber::getPosition))
+                }).reversed().thenComparing(SpexNumber::getSpexId).thenComparing(SpexNumber::getAct).thenComparing(SpexNumber::getPosition))
                 .map(SpexNumber::getUuid)
                 .toList();
     }
@@ -1086,6 +1112,27 @@ public class MaterialService {
 
     private MaterialVersion versionEntity(final UUID id) {
         return versionRepository.findByUuid(id).orElseThrow(() -> new ResourceNotFoundException("error.version.notFound", id));
+    }
+
+    /**
+     * Narrows the lists of missing material: a category, an original spex (with its revivals' numbers), text in the
+     * title (the spex' or the number's), and whether what has only unpublished versions counts as missing.
+     */
+    public record MissingFilter(@Nullable UUID categoryId, @Nullable UUID spexId, @Nullable String q,
+                                @Nullable Boolean unpublished) {
+
+        static final MissingFilter NONE = new MissingFilter(null, null, null, null);
+
+        boolean withUnpublished() {
+            return Boolean.TRUE.equals(unpublished);
+        }
+
+        /**
+         * The text to look for, in lower case, or null for any.
+         */
+        @Nullable String text() {
+            return StringUtils.hasText(q) ? q.strip().toLowerCase(Locale.ROOT) : null;
+        }
     }
 
     /**

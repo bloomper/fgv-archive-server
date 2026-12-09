@@ -58,8 +58,8 @@ public class NumberGraphqlApi {
     }
 
     @QueryMapping
-    public List<NumberDto> missingArrangements(@Argument final @Nullable UUID categoryId) {
-        final List<UUID> ids = materialService.numbersWithoutArrangement(categoryId);
+    public List<NumberDto> missingArrangements(@Argument final MaterialService.@Nullable MissingFilter filter) {
+        final List<UUID> ids = materialService.numbersWithoutArrangement(filter);
         final Map<UUID, NumberDto> numbers = numberService.byIds(ids);
 
         return ids.stream().map(numbers::get).filter(Objects::nonNull).toList();

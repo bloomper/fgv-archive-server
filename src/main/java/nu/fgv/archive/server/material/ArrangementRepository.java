@@ -51,6 +51,18 @@ public interface ArrangementRepository extends JpaRepository<Arrangement, Long> 
     List<UUID> findNumbersWithPublished();
 
     /**
+     * The numbers that have an arrangement, in the trash or not: a number has one at most.
+     */
+    @Query("SELECT a.numberId FROM Arrangement a")
+    List<UUID> findNumbersWithArrangement();
+
+    /**
+     * The numbers whose arrangement is in the trash.
+     */
+    @Query("SELECT a.numberId FROM Arrangement a WHERE a.trashedAt IS NOT NULL")
+    List<UUID> findNumbersWithTrashedArrangement();
+
+    /**
      * Arrangements whose versions' arrangers contain the text, regardless of case.
      */
     @Query("""

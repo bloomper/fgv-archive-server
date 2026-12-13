@@ -653,6 +653,32 @@ class ArchiveIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void anInstrumentsPartCountIsOfThePartsTheCallerSees() throws IOException {
+        final String published = arrangementVersion(SPEX_ID, "Ouvertyr");
+
+        addFile(published, pdf("Trumpet 1.pdf", 1), null, null, null);
+        addFile(published, pdf("Partitur.pdf", 1), FileRole.SCORE.toString(), List.of(TRUMPET), null);
+        publish(published);
+        addFile(arrangementVersion(SPEX_ID, "Finalen"), pdf("Trumpet 2.pdf", 1), null, null, null);
+
+        final String trumpet = "instruments[?(@.id == '" + TRUMPET + "')].partCount";
+
+        // The score is no part, and the unpublished version's part is the editors' only
+        graphQl(VIEWER).document("{ instruments { id partCount } }").execute()
+                .path(trumpet).entityList(Integer.class).containsExactly(1)
+                .path("instruments[?(@.id != '" + TRUMPET + "')].partCount").entityList(Integer.class)
+                .satisfies(counts -> assertThat(counts).isNotEmpty().containsOnly(0));
+        graphQl(EDITOR).document("{ instruments { id partCount } }").execute()
+                .path(trumpet).entityList(Integer.class).containsExactly(2);
+
+        final String token = shareLink(Map.of("name", "Trumpeterna", "spexId", SPEX_ID, "instrumentIds", List.of(TRUMPET)));
+
+        graphQl(null).document("query($token: String!) { sharedView(token: $token) { instruments { partCount } } }")
+                .variable("token", token).execute()
+                .path("sharedView.instruments[0].partCount").valueIsNull();
+    }
+
+    @Test
     void searchMatchesOnlyArrangersOfVersionsTheCallerSees() {
         final String published = arrangementVersion(SPEX_ID, "Ouvertyr");
         final String arrangementId = graphQl(EDITOR).document("query($id: ID!) { version(id: $id) { parentId } }")

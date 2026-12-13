@@ -106,6 +106,28 @@ public class InstrumentService {
         return ids.stream().distinct().collect(Collectors.toMap(Function.identity(), id -> counts.getOrDefault(id, 0)));
     }
 
+    /**
+     * How many parts carry each instrument among the versions the caller sees outside the trash: published ones, and
+     * for editors unpublished ones too, as search narrows by instrument. Users only: others, including share link
+     * visitors, get none.
+     */
+    @Transactional(readOnly = true)
+    public Map<UUID, Integer> partCounts(final Collection<UUID> ids) {
+        final Optional<Caller> caller = callerService.currentIfAny().filter(Caller::isUser);
+
+        if (caller.isEmpty()) {
+            return Map.of();
+        }
+
+        final Map<Long, UUID> uuids = repository.findAll().stream().collect(Collectors.toMap(Instrument::getId, Instrument::getUuid));
+        final Map<UUID, Integer> counts = new HashMap<>();
+
+        for (final Object[] row : repository.countPartsByInstrument(FileRole.PART.toString(), caller.get().isEditor())) {
+            counts.put(uuids.get(((Number) row[0]).longValue()), ((Number) row[1]).intValue());
+        }
+        return ids.stream().distinct().collect(Collectors.toMap(Function.identity(), id -> counts.getOrDefault(id, 0)));
+    }
+
     @Transactional
     public InstrumentDto create(final InstrumentInput input) {
         callerService.current().requireAdmin();

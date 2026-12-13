@@ -585,6 +585,11 @@ type Instrument {
     position: Int!
     "ADMIN: how many files, instrumentation entries and share links use it, across the archive. Null for everyone else."
     useCount: Int
+    """
+    USER: how many parts carry it in the versions the caller sees, outside the trash (published ones; editors' also
+    unpublished ones), e.g. to offer only instruments with parts in a filter. Null for everyone else.
+    """
+    partCount: Int
     "The task in Spexipedia the instrument is, whose name is its Swedish name; null for the archive's own."
     taskId: ID
     "Whether its task left Spexipedia's instrument categories or was retired: kept on material, not offered for new."

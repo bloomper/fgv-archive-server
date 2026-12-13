@@ -95,6 +95,15 @@ public class FileGraphqlApi {
         return result;
     }
 
+    @BatchMapping(typeName = "Instrument", field = "partCount")
+    public Map<InstrumentDto, @Nullable Integer> partCount(final List<InstrumentDto> instruments) {
+        final Map<UUID, Integer> counts = instrumentService.partCounts(instruments.stream().map(InstrumentDto::id).toList());
+        final Map<InstrumentDto, @Nullable Integer> result = new LinkedHashMap<>();
+
+        instruments.forEach(instrument -> result.put(instrument, counts.get(instrument.id())));
+        return result;
+    }
+
     @MutationMapping
     public FileDto fileAdd(@Argument final FileAddInput input) throws IOException {
         return fileService.add(input);

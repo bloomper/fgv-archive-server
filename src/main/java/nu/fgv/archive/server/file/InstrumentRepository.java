@@ -55,6 +55,24 @@ public interface InstrumentRepository extends JpaRepository<Instrument, Long> {
     List<Object[]> countUsesByInstrument();
 
     /**
+     * How many parts (files of the role) carry each instrument, in versions outside the trash, and only published ones
+     * unless {@code unpublished}. Instruments without parts are left out.
+     */
+    @Query(value = """
+            SELECT fi.instrument_id, COUNT(*)
+            FROM file_instrument fi
+                     JOIN archive_file f ON f.id = fi.file_id
+                     JOIN file_role r ON r.id = f.role_id
+                     JOIN material_version v ON v.id = f.version_id
+                     LEFT JOIN manuscript m ON m.id = v.manuscript_id
+                     LEFT JOIN arrangement a ON a.id = v.arrangement_id
+            WHERE r.uuid = :role
+              AND v.trashed_at IS NULL AND m.trashed_at IS NULL AND a.trashed_at IS NULL
+              AND (v.published = 1 OR :unpublished)
+            GROUP BY fi.instrument_id""", nativeQuery = true)
+    List<Object[]> countPartsByInstrument(String role, boolean unpublished);
+
+    /**
      * Gives the share links made for one instrument the other instead, once per link.
      */
     @Modifying

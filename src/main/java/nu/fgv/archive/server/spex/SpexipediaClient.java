@@ -43,7 +43,7 @@ public class SpexipediaClient {
                     changes {
                         sequence kind id change mergedIntoId
                         spexCategory { id name }
-                        spex { id year title categoryId parentId retired }
+                        spex { id year title categoryId parentId posterThumbnailUrl retired }
                         taskCategory { id name instruments retired }
                         task { id name categoryId retired }
                         character { id spexId name position retired }

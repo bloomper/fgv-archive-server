@@ -291,6 +291,7 @@ public class SpexipediaSync {
         spex.setCategoryId(record.categoryId());
         spex.setCategoryName(record.categoryId() == null ? null : jdbc.sql("SELECT name FROM spexipedia_category WHERE id = :id")
                 .param("id", record.categoryId().toString()).query(String.class).optional().orElse(spex.getCategoryName()));
+        spex.setPosterUrl(record.posterThumbnailUrl());
         spex.setRetired(record.retired());
         spex.setRefreshedAt(now());
         spexRepository.save(spex);

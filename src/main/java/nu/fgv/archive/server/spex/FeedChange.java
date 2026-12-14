@@ -35,7 +35,7 @@ public record FeedChange(String sequence, String kind, UUID id, String change, @
     }
 
     public record Spex(UUID id, String year, String title, @Nullable UUID categoryId, @Nullable UUID parentId,
-                       boolean retired) {
+                       @Nullable String posterThumbnailUrl, boolean retired) {
     }
 
     public record TaskCategory(UUID id, String name, boolean instruments, boolean retired) {

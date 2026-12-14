@@ -49,9 +49,9 @@ class SampleDataImporterIntegrationTest extends AbstractIntegrationTest {
                 .willReturn(aResponse().withHeader("Content-Type", "application/json").withBody("""
                               {"data": {"baseDataChanges": {"cursor": "9", "hasMore": false, "changes": [
                                 {"sequence": "1", "kind": "SPEX", "id": "00000000-0000-7000-8000-000000000002", "change": "UPSERT", "mergedIntoId": null,
-                                 "spex": {"id": "00000000-0000-7000-8000-000000000002", "year": "2020", "title": "Ali Baba", "categoryId": null, "parentId": null, "retired": false}},
+                                 "spex": {"id": "00000000-0000-7000-8000-000000000002", "year": "2020", "title": "Ali Baba", "categoryId": null, "parentId": null, "posterThumbnailUrl": null, "retired": false}},
                                 {"sequence": "2", "kind": "SPEX", "id": "00000000-0000-7000-8000-000000000001", "change": "UPSERT", "mergedIntoId": null,
-                                 "spex": {"id": "00000000-0000-7000-8000-000000000001", "year": "2024", "title": "Cleopatra", "categoryId": null, "parentId": null, "retired": false}},
+                                 "spex": {"id": "00000000-0000-7000-8000-000000000001", "year": "2024", "title": "Cleopatra", "categoryId": null, "parentId": null, "posterThumbnailUrl": null, "retired": false}},
                         {"sequence": "3", "kind": "NUMBER", "id": "00000000-0000-7000-8000-0000000000e0", "change": "UPSERT", "mergedIntoId": null,
                          "number": {"id": "00000000-0000-7000-8000-0000000000e0", "spexId": "00000000-0000-7000-8000-000000000001", "act": 1, "position": 1,
                                     "title": "Nummer 1", "originalTitle": null, "originalArtist": null, "retired": false}},

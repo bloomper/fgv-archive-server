@@ -304,6 +304,9 @@ public abstract class AbstractIntegrationTest {
                 .anySatisfy(error -> assertThat(String.valueOf(error.getErrorType())).isEqualTo(code)));
     }
 
+    /** The poster thumbnail Spexipedia's feed gives every spex of the tests. */
+    protected static final String POSTER_URL = "https://media.spexipedia.test/images/poster/thumbnail.jpg";
+
     /**
      * Spexipedia's two originals and a revival, as its change feed brings them.
      */
@@ -321,7 +324,8 @@ public abstract class AbstractIntegrationTest {
         final UUID uuid = UUID.fromString(id);
 
         return new FeedChange("1", "SPEX", uuid, "UPSERT", null, null, new FeedChange.Spex(uuid, year, title,
-                UUID.fromString("00000000-0000-7000-8000-0000000000c1"), parentId == null ? null : UUID.fromString(parentId), false),
+                UUID.fromString("00000000-0000-7000-8000-0000000000c1"), parentId == null ? null : UUID.fromString(parentId),
+                POSTER_URL, false),
                 null, null, null, null);
     }
 

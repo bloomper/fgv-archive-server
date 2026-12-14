@@ -265,6 +265,8 @@ type Spex {
     characters: [Character!]!
     "Whether Spexipedia no longer offers it for new material."
     retired: Boolean!
+    "The poster's thumbnail in Spexipedia (320 pixels wide), a public address; a revival without one has its original's."
+    posterUrl: String
     "The arrangements of those numbers that the caller sees, in the order of the show; with a key or parts, only those with a version that matches."
     arrangements(key: KeyInput, parts: PartFilter): [Arrangement!]!
     numbersInherited: Boolean!

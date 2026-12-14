@@ -67,6 +67,12 @@ public class Spex {
     @Column(name = "category_name")
     private @Nullable String categoryName;
 
+    /**
+     * Spexipedia's public address of the poster's thumbnail: the spex's own, else its original's for a revival.
+     */
+    @Column(name = "poster_url", length = 1000)
+    private @Nullable String posterUrl;
+
     @Column(name = "refreshed_at", nullable = false)
     private Instant refreshedAt;
 

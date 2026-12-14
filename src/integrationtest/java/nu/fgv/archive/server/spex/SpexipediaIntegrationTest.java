@@ -59,6 +59,15 @@ class SpexipediaIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void theSpexListShowsThePostersSpexipediasFeedGives() {
+        final List<String> posters = graphQl(VIEWER).document("{ spexList { title posterUrl revivals { year posterUrl } } }").execute()
+                .path("spexList[?(@.title == 'Cleopatra')].revivals[0].posterUrl").entityList(String.class).containsExactly(POSTER_URL)
+                .path("spexList[*].posterUrl").entityList(String.class).get();
+
+        assertThat(posters).isNotEmpty().containsOnly(POSTER_URL);
+    }
+
+    @Test
     void aRevivalShowsItsOriginalsNumbersAndCharactersAndItsOwn() {
         number(SPEX_ID, "Ouvertyr");
         number(SPEX_ID, "Finalen");

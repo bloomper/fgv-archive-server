@@ -107,6 +107,14 @@ Text hits are only in files the caller may open.
 A character (``characters``) comes with the manuscripts of its spex that the caller sees.
 A number's credits are Spexipedia's and are not searched here.
 
+[[spexify]]
+== Spexify
+
+``Number.spexifyTracks`` lists the published tracks in Spexify that are recordings of a number, for _Listen in Spexify_ on its arrangement.
+The archive asks Spexify's ``archiveTracks`` as ``fgv-archive-service``, with Spexify's ``ARCHIVE`` role, and remembers the answer for five minutes by number.
+Only users who also have ``USER`` on ``fgv-spexify`` get any; without ``API_SPEXIFY_GRAPHQL_URL``, or while Spexify is unavailable, the list is empty.
+Spexify in turn reads the open versions of arrangements and their files with ``SPEXIFY`` (``spexifySheetMusic``).
+
 [[share_links]]
 == Share links
 

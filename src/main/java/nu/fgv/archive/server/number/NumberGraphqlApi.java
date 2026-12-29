@@ -21,6 +21,8 @@ import nu.fgv.archive.server.material.MaterialService;
 import nu.fgv.archive.server.number.NumberService.NumberDto;
 import nu.fgv.archive.server.spex.SpexDto;
 import nu.fgv.archive.server.spex.SpexService;
+import nu.fgv.archive.server.spexify.SpexifyClient;
+import nu.fgv.archive.server.spexify.SpexifyTrackService;
 import org.jspecify.annotations.Nullable;
 import org.springframework.graphql.data.method.annotation.Argument;
 import org.springframework.graphql.data.method.annotation.BatchMapping;
@@ -45,11 +47,14 @@ public class NumberGraphqlApi {
     private final NumberService numberService;
     private final MaterialService materialService;
     private final SpexService spexService;
+    private final SpexifyTrackService spexifyTrackService;
 
-    public NumberGraphqlApi(final NumberService numberService, final MaterialService materialService, final SpexService spexService) {
+    public NumberGraphqlApi(final NumberService numberService, final MaterialService materialService, final SpexService spexService,
+                            final SpexifyTrackService spexifyTrackService) {
         this.numberService = numberService;
         this.materialService = materialService;
         this.spexService = spexService;
+        this.spexifyTrackService = spexifyTrackService;
     }
 
     @QueryMapping
@@ -80,6 +85,15 @@ public class NumberGraphqlApi {
         final Map<NumberDto, @Nullable ArrangementDto> result = new LinkedHashMap<>();
 
         numbers.forEach(number -> result.put(number, arrangements.get(number.id())));
+        return result;
+    }
+
+    @BatchMapping(typeName = "Number", field = "spexifyTracks")
+    public Map<NumberDto, List<SpexifyClient.Track>> spexifyTracks(final List<NumberDto> numbers) {
+        final Map<UUID, List<SpexifyClient.Track>> tracks = spexifyTrackService.tracks(numbers.stream().map(NumberDto::id).toList());
+        final Map<NumberDto, List<SpexifyClient.Track>> result = new LinkedHashMap<>();
+
+        numbers.forEach(number -> result.put(number, tracks.getOrDefault(number.id(), List.of())));
         return result;
     }
 }

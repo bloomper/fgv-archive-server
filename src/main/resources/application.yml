@@ -151,6 +151,9 @@ archive:
     graphql-url: ${API_SPEXIPEDIA_GRAPHQL_URL:https://api.spexipedia.fgv.local.nu:8443/api/graphql}
     web-url: ${SPEXIPEDIA_WEB_URL:}
     sync-enabled: ${API_SPEXIPEDIA_SYNC_ENABLED:true}
+  spexify:
+    # Asked (role ARCHIVE) which published tracks are recordings of numbers; empty for no links to Spexify
+    graphql-url: ${API_SPEXIFY_GRAPHQL_URL:}
   mail:
     from: ${MAIL_FROM:noreply@localhost}
   data:

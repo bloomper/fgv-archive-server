@@ -42,6 +42,7 @@ public record ArchiveProperties(String timeZone,
                                 Storage storage,
                                 Worker worker,
                                 Spexipedia spexipedia,
+                                Spexify spexify,
                                 Mail mail,
                                 Data data,
                                 Media media) {
@@ -85,6 +86,12 @@ public record ArchiveProperties(String timeZone,
      * @param syncEnabled whether to follow its change feed
      */
     public record Spexipedia(String graphqlUrl, String webUrl, boolean syncEnabled) {
+    }
+
+    /**
+     * @param graphqlUrl Spexify's GraphQL API, for <em>Listen in Spexify</em>; empty for no links
+     */
+    public record Spexify(String graphqlUrl) {
     }
 
     public record Mail(String from) {

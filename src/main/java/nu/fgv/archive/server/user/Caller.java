@@ -23,16 +23,24 @@ import java.util.Set;
 
 /**
  * The caller of the current request: their Keycloak subject, username, display name, email address and roles on
- * {@code fgv-archive}.
+ * {@code fgv-archive}, and whether they also have access to Spexify.
  *
  * @author Anders Jacobsson
  * @since 1.0
  */
 public record Caller(String subject, String username, @Nullable String displayName, @Nullable String email,
-                     Set<Role> roles) {
+                     Set<Role> roles, boolean spexifyUser) {
 
     public Caller {
         roles = Set.copyOf(roles);
+    }
+
+    /**
+     * A caller without access to Spexify.
+     */
+    public Caller(final String subject, final String username, final @Nullable String displayName, final @Nullable String email,
+                  final Set<Role> roles) {
+        this(subject, username, displayName, email, roles, false);
     }
 
     public boolean isImport() {

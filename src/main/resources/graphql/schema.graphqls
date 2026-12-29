@@ -301,8 +301,17 @@ type Number {
     originalSong: String
     "The arrangement, when the caller sees it."
     arrangement: Arrangement
+    "The number's published recordings in Spexify, for users who also have access to Spexify; empty for others and while Spexify is unavailable."
+    spexifyTracks: [SpexifyTrack!]!
 }
 
+"A published track of a published album in Spexify; its page is the album's, /albums/<albumId>."
+type SpexifyTrack {
+    trackId: ID!
+    trackTitle: String!
+    albumId: ID!
+    albumTitle: String!
+}
 
 type Manuscript {
     id: ID!

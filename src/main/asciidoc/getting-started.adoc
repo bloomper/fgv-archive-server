@@ -82,7 +82,7 @@ To see a changed placeholder after a pull, undo it with ``git update-index --no-
 
 |MYSQL_ROOT_PASSWORD|The password for the root user of Spexarkiv Server's database||verysecret
 |MYSQL_USER_PASSWORD|The password for the user of Spexarkiv Server's database||secret
-|API_KEYCLOAK_SERVICE_CLIENT_SECRET|The client secret of ``fgv-archive-service``, with which Spexarkiv Server reads Spexipedia's change feed and the editors' email addresses from Keycloak|Must match the value in ``realm/fgv.json`` in fgv-keycloak, search for ``fgv-archive-service`` and pick the value for ``secret`` in the same section|
+|API_KEYCLOAK_SERVICE_CLIENT_SECRET|The client secret of ``fgv-archive-service``, with which Spexarkiv Server reads Spexipedia's change feed, Spexify's tracks and the editors' email addresses from Keycloak|Must match the value in ``realm/fgv.json`` in fgv-keycloak, search for ``fgv-archive-service`` and pick the value for ``secret`` in the same section|
 
 |===
 
@@ -99,6 +99,7 @@ There are also configuration parameters in ``.env`` that can be tweaked if so de
 |API_KEYCLOAK_CLIENT_CLIENT_ID|The Keycloak client id of Spexarkiv Web|fgv-archive
 |API_IMPORT_SAMPLE_DATA|A flag determining whether to import sample data or not|false
 |API_SAMPLE_DATA_SIZE|``small`` (material for about 10 spex) or ``large`` (about 150, with very short files)|small
+|API_SPEXIFY_GRAPHQL_URL|Spexify's GraphQL endpoint, for _Listen in Spexify_ on arrangements; empty for no links|(empty); ``http://spexify-api:8080/api/graphql`` when Spexify runs too
 |API_BASE_URL|The API's public address; the MCP endpoint's address under it is the audience MCP tokens must have|https://api.archive.fgv.local.nu:8443
 |API_KEYCLOAK_MCP_CLIENT_ID|The Keycloak client of MCP clients, whose tokens only the MCP endpoint accepts (see <<mcp_server>>)|fgv-archive-mcp
 
@@ -252,7 +253,7 @@ There are two types of tests:
 Unit tests do not require any external dependencies, such as a database, and are therefore quicker to run.
 Among them are the API tests, which are used to generate the xref:api-guide.adoc[HTTP API documentation].
 
-Integration tests start MySQL and Keycloak with Testcontainers, so they need Docker, and use WireMock as a stand-in for Spexipedia.
+Integration tests start MySQL and Keycloak with Testcontainers, so they need Docker, and use WireMock as a stand-in for Spexipedia and Spexify.
 They upload generated files with tus and go through the real HTTP endpoints.
 
 [source,bash]

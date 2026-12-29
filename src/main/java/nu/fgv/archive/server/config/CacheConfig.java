@@ -26,7 +26,7 @@ import org.springframework.context.annotation.Configuration;
 import java.time.Duration;
 
 /**
- * Caches for what other services answer: the spex in Spexregister, which the archive copies.
+ * Caches for what other services answer: the spex in Spexregister, which the archive copies, and the tracks in Spexify.
  *
  * @author Anders Jacobsson
  * @since 1.0
@@ -36,6 +36,7 @@ import java.time.Duration;
 public class CacheConfig {
 
     public static final String ALL_SPEX = "allSpex";
+    public static final String SPEXIFY_TRACKS = "spexifyTracks";
 
     @Bean
     public CacheManager cacheManager() {
@@ -45,6 +46,10 @@ public class CacheConfig {
         cacheManager.registerCustomCache(ALL_SPEX, Caffeine.newBuilder()
                 .expireAfterWrite(Duration.ofMinutes(5))
                 .maximumSize(1)
+                .build());
+        cacheManager.registerCustomCache(SPEXIFY_TRACKS, Caffeine.newBuilder()
+                .expireAfterWrite(Duration.ofMinutes(5))
+                .maximumSize(10_000)
                 .build());
         return cacheManager;
     }

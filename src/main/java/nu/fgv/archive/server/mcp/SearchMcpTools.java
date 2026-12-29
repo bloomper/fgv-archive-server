@@ -17,19 +17,20 @@
 package nu.fgv.archive.server.mcp;
 
 import nu.fgv.archive.server.file.PartFilter;
+import nu.fgv.archive.server.material.MaterialDtos.ArrangementDto;
+import nu.fgv.archive.server.material.MaterialDtos.ManuscriptDto;
+import nu.fgv.archive.server.material.MaterialService;
 import nu.fgv.archive.server.mcp.McpToolSupport.FileRef;
 import nu.fgv.archive.server.mcp.McpToolSupport.MaterialRef;
 import nu.fgv.archive.server.mcp.McpToolSupport.NumberRef;
 import nu.fgv.archive.server.mcp.McpToolSupport.SpexRef;
 import nu.fgv.archive.server.mcp.McpToolSupport.VersionRef;
-import nu.fgv.archive.server.material.MaterialDtos.ArrangementDto;
-import nu.fgv.archive.server.material.MaterialDtos.ManuscriptDto;
-import nu.fgv.archive.server.material.MaterialService;
 import nu.fgv.archive.server.number.NumberService.NumberDto;
 import nu.fgv.archive.server.search.SearchService;
 import nu.fgv.archive.server.search.SearchService.SearchResultDto;
 import nu.fgv.archive.server.spex.SpexDto;
 import nu.fgv.archive.server.spex.SpexService;
+import nu.fgv.archive.server.spex.SpexService.CharacterDto;
 import org.jspecify.annotations.Nullable;
 import org.springframework.ai.mcp.annotation.McpTool;
 import org.springframework.ai.mcp.annotation.McpTool.McpAnnotations;
@@ -40,6 +41,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 /**
  * Search across the archive over MCP, as the web's search: metadata, and the text of the files the caller may read.
@@ -65,7 +67,7 @@ public class SearchMcpTools {
 
     @McpTool(name = "search_archive",
             description = "Search the archive: the text of the manuscripts' and arrangements' files, page by page, and spex, manuscripts (title, authors), "
-                    + "numbers (title, original song, credits) and arrangements (arranger, description). Text hits give the file, its version, the "
+                    + "characters (name; each with the manuscripts of its spex), numbers (title, original song) and arrangements (arranger, description). Text hits give the file, its version, the "
                     + "manuscript or arrangement, the spex, the page and a short excerpt; they are only in files you may read. Words shorter than "
                     + "three letters are not searched in the text. At most 50 of each.",
             annotations = @McpAnnotations(readOnlyHint = true, destructiveHint = false, openWorldHint = false))
@@ -75,7 +77,12 @@ public class SearchMcpTools {
             final Map<UUID, MaterialRef> materials = support.materialsOf(result.textHits().stream().map(SearchService.TextHitDto::version).toList());
             final Map<UUID, MaterialRef> found = support.materials(result.manuscripts().stream().map(ManuscriptDto::id).toList(),
                     result.arrangements().stream().map(ArrangementDto::id).toList());
-            final Map<UUID, SpexDto> spex = spexService.byIds(result.numbers().stream().map(NumberDto::spexId).distinct().toList());
+            final Map<UUID, SpexDto> spex = spexService.byIds(Stream.concat(
+                    result.numbers().stream().map(NumberDto::spexId), result.characters().stream().map(CharacterDto::spexId)).distinct().toList());
+            final Map<UUID, List<ManuscriptDto>> characterManuscripts = materialService.manuscriptsOf(
+                    result.characters().stream().map(CharacterDto::spexId).distinct().toList());
+            final Map<UUID, MaterialRef> characterMaterials = support.materials(
+                    characterManuscripts.values().stream().flatMap(List::stream).map(ManuscriptDto::id).toList(), List.of());
             final Map<UUID, ArrangementDto> arrangements = materialService.arrangementsOfNumbers(result.numbers().stream().map(NumberDto::id).toList());
 
             return new SearchResult(
@@ -87,6 +94,10 @@ public class SearchMcpTools {
                             hit.page(), hit.snippet())).toList(),
                     result.spex().stream().map(McpToolSupport::spexRef).toList(),
                     result.manuscripts().stream().map(manuscript -> found.get(manuscript.id())).filter(Objects::nonNull).toList(),
+                    result.characters().stream().map(character -> new CharacterHit(character.id(), character.name(),
+                            McpToolSupport.spexRefOrNull(spex.get(character.spexId())),
+                            characterManuscripts.getOrDefault(character.spexId(), List.of()).stream()
+                                    .map(manuscript -> characterMaterials.get(manuscript.id())).filter(Objects::nonNull).toList())).toList(),
                     result.arrangements().stream().map(arrangement -> found.get(arrangement.id())).filter(Objects::nonNull).toList(),
                     result.numbers().stream().map(number -> new NumberHit(McpToolSupport.numberRef(number), number.originalSong(),
                             McpToolSupport.spexRefOrNull(spex.get(number.spexId())),
@@ -98,7 +109,7 @@ public class SearchMcpTools {
      * What a search found.
      */
     public record SearchResult(List<TextHit> textHits, List<SpexRef> spex, List<MaterialRef> manuscripts,
-                               List<MaterialRef> arrangements, List<NumberHit> numbers) {
+                               List<CharacterHit> characters, List<MaterialRef> arrangements, List<NumberHit> numbers) {
     }
 
     /**
@@ -106,6 +117,12 @@ public class SearchMcpTools {
      */
     public record TextHit(FileRef file, VersionRef version, @Nullable MaterialRef material, @Nullable Integer page,
                           String excerpt) {
+    }
+
+    /**
+     * A character whose name matches, with the manuscripts of its spex that you see.
+     */
+    public record CharacterHit(UUID id, String name, @Nullable SpexRef spex, List<MaterialRef> manuscripts) {
     }
 
     /**

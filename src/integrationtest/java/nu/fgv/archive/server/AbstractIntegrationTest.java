@@ -78,7 +78,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * MySQL and Keycloak (with the committed copy of {@code fgv-keycloak}'s realm plus fictitious users) in Testcontainers,
- * and WireMock standing in for Spexipedia's GraphQL API. The worker is off; tests process files with
+ * and WireMock standing in for Spexipedia's and Spexify's GraphQL APIs. The worker is off; tests process files with
  * {@link FileProcessor#processPending()}. Every test starts from empty tables, the default roles, instruments and
  * settings, and an empty storage folder, with Spexipedia's spex copied from its feed.
  *
@@ -93,6 +93,10 @@ public abstract class AbstractIntegrationTest {
     protected static final String VIEWER = "lasare" + DOMAIN;
     protected static final String EDITOR = "redaktor" + DOMAIN;
     protected static final String ADMIN = "admin" + DOMAIN;
+    /**
+     * A user who also has access to Spexify, and so sees the numbers' recordings there.
+     */
+    protected static final String SPEXIFY_VIEWER = "lyssnare" + DOMAIN;
     protected static final String NO_ACCESS = "utan" + DOMAIN;
     protected static final String PASSWORD = "s3cr3t-s3cr3t";
     protected static final String CLIENT_ID = "fgv-archive";
@@ -117,7 +121,8 @@ public abstract class AbstractIntegrationTest {
     protected static final String TRUMPET = "00000000-0000-7000-8000-00000000c00b";
     protected static final String TROMBONE = "00000000-0000-7000-8000-00000000c00d";
     protected static final String ALTO_SAX = "00000000-0000-7000-8000-00000000c008";
-    protected static final WireMockServer SPEXIPEDIA = new WireMockServer(options().dynamicPort());
+    protected static final WireMockServer SPEXIPEDIA = new WireMockServer(options().bindAddress("127.0.0.1").dynamicPort());
+    protected static final WireMockServer SPEXIFY = new WireMockServer(options().bindAddress("127.0.0.1").dynamicPort());
     protected static final Path STORAGE = Path.of("build/integrationtest-data/archive").toAbsolutePath();
     private static final String REALM = "fgv";
     private static final JacksonJsonParser JSON = new JacksonJsonParser();
@@ -137,6 +142,7 @@ public abstract class AbstractIntegrationTest {
     static {
         Startables.deepStart(MYSQL, KEYCLOAK).join();
         SPEXIPEDIA.start();
+        SPEXIFY.start();
         prepareKeycloak();
     }
 
@@ -163,6 +169,7 @@ public abstract class AbstractIntegrationTest {
         registry.add("archive.keycloak.service-client-secret", () -> SECRETS.get("fgv-archive-service"));
         registry.add("archive.storage.root", STORAGE::toString);
         registry.add("archive.spexipedia.graphql-url", () -> SPEXIPEDIA.baseUrl() + "/api/graphql");
+        registry.add("archive.spexify.graphql-url", () -> SPEXIFY.baseUrl() + "/api/graphql");
         // Tests apply the feed themselves
         registry.add("archive.spexipedia.sync-enabled", () -> "false");
     }
@@ -211,6 +218,7 @@ public abstract class AbstractIntegrationTest {
             createUser(realm, EDITOR, "Erik", List.of("USER", "EDITOR"));
             createUser(realm, ADMIN, "Anna", List.of("USER", "EDITOR", "ADMIN"));
             createUser(realm, NO_ACCESS, "Nils", List.of());
+            grantClientRoles(realm, createUser(realm, SPEXIFY_VIEWER, "Sven", List.of("USER")), "fgv-spexify", List.of("USER"));
         }
     }
 
@@ -378,6 +386,7 @@ public abstract class AbstractIntegrationTest {
                 INSERT INTO settings (id, max_upload_mb, manuscript_restricted, arrangement_restricted, max_share_link_months)
                 VALUES (1, 500, 0, 1, 24)""").update();
         storage.wipe();
+        SPEXIFY.resetAll();
         cacheManager.getCacheNames().forEach(name -> Objects.requireNonNull(cacheManager.getCache(name)).clear());
         spexipediaSpex();
     }

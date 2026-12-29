@@ -40,12 +40,13 @@ public interface FilePageRepository extends JpaRepository<FilePage, Long> {
     List<FilePage> findByFileAndPageBetweenOrderByPageAsc(ArchiveFile file, int from, int to);
 
     /**
-     * The best matching pages, as rows of file id, page and text.
+     * The best matching pages of files outside the trash, as rows of file id, page and text.
      *
      * @param query a boolean mode query, e.g. {@code +kärlek* +duett*}
      */
     @Query(value = """
             SELECT p.file_id, p.page, p.text FROM file_page p
+                     JOIN archive_file f ON f.id = p.file_id AND f.trashed_at IS NULL
             WHERE MATCH(p.text) AGAINST (:query IN BOOLEAN MODE)
             ORDER BY MATCH(p.text) AGAINST (:query IN BOOLEAN MODE) DESC, p.file_id, p.page
             LIMIT :limit""", nativeQuery = true)

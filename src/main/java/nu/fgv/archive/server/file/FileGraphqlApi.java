@@ -125,6 +125,16 @@ public class FileGraphqlApi {
     }
 
     @MutationMapping
+    public FileDto fileTrash(@Argument final UUID id) {
+        return fileService.trash(id, true);
+    }
+
+    @MutationMapping
+    public FileDto fileRestore(@Argument final UUID id) {
+        return fileService.trash(id, false);
+    }
+
+    @MutationMapping
     public @Nullable Void fileDelete(@Argument final UUID id) {
         fileService.delete(id);
         return null;

@@ -66,7 +66,7 @@ class AccessRequestServiceTest {
         version.setRestricted(true);
         file.setVersion(version);
         when(callerService.current()).thenReturn(TestCallers.viewer());
-        when(fileRepository.findByUuid(uuid(1))).thenReturn(Optional.of(file));
+        when(fileRepository.findByUuidAndTrashedAtIsNull(uuid(1))).thenReturn(Optional.of(file));
     }
 
     @Test

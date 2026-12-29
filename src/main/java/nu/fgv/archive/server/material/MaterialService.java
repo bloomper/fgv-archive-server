@@ -19,6 +19,8 @@ package nu.fgv.archive.server.material;
 import nu.fgv.archive.server.util.StoredText;
 import nu.fgv.archive.server.document.DocumentKindService;
 import nu.fgv.archive.server.audit.AuditService;
+import nu.fgv.archive.server.file.ArchiveFile;
+import nu.fgv.archive.server.file.FileDtos;
 import nu.fgv.archive.server.file.FileService;
 import nu.fgv.archive.server.file.Instrument;
 import nu.fgv.archive.server.file.InstrumentRepository;
@@ -871,7 +873,7 @@ public class MaterialService {
     /**
      * Deletes everything in the trash with its files.
      *
-     * @return how many manuscripts, arrangements and versions were deleted
+     * @return how many manuscripts, arrangements, versions and files trashed on their own were deleted
      */
     @Transactional
     public int emptyTrash() {
@@ -893,12 +895,17 @@ public class MaterialService {
             deleteVersionEntity(version);
             deleted++;
         }
+        // Those of the versions above are gone with them
+        final List<ArchiveFile> files = fileService.trashed();
+
+        fileService.deleteAll(files);
+        deleted += files.size();
         auditService.record("DELETE", "TRASH", null, StoredText.of("audit.trash.empty", deleted));
         return deleted;
     }
 
     /**
-     * What is in the trash: manuscripts and arrangements, and versions trashed on their own.
+     * What is in the trash: manuscripts and arrangements, and versions and files trashed on their own.
      */
     @Transactional(readOnly = true)
     public TrashDto trash() {
@@ -912,11 +919,14 @@ public class MaterialService {
                         .filter(version -> (version.getManuscript() == null || version.getManuscript().getTrashedAt() == null)
                                 && (version.getArrangement() == null || version.getArrangement().getTrashedAt() == null))
                         .map(version -> MaterialDtos.toDto(version, caller))
+                        .toList(),
+                fileService.trashed().stream()
+                        .map(file -> new TrashedFileDto(FileDtos.toDto(file, false, true), MaterialDtos.toDto(file.getVersion(), caller)))
                         .toList());
     }
 
     private void deleteVersionEntity(final MaterialVersion version) {
-        fileService.deleteAll(List.copyOf(version.getFiles()));
+        fileService.deleteAll(fileService.allOf(version));
         if (version.getManuscript() != null) {
             version.getManuscript().getVersions().remove(version);
         }
@@ -1055,8 +1065,8 @@ public class MaterialService {
     }
 
     /**
-     * The version a new document or arrangement starts with ("Original", without files), when it is still its only
-     * one: the import's first version takes it over instead of adding a second.
+     * The version a new document or arrangement starts with ("Original", without files, also in the trash), when it is
+     * still its only one: the import's first version takes it over instead of adding a second.
      */
     @Transactional(readOnly = true)
     public @Nullable UUID untouchedOriginal(final UUID parentId) {
@@ -1064,7 +1074,7 @@ public class MaterialService {
                 .or(() -> arrangementRepository.findByUuid(parentId).map(Arrangement::getVersions))
                 .orElse(List.of());
 
-        return versions.size() == 1 && versions.getFirst().getFiles().isEmpty() && !versions.getFirst().isPublished()
+        return versions.size() == 1 && fileService.allOf(versions.getFirst()).isEmpty() && !versions.getFirst().isPublished()
                 ? versions.getFirst().getUuid() : null;
     }
 
@@ -1142,6 +1152,12 @@ public class MaterialService {
     }
 
     public record TrashDto(List<ManuscriptDto> manuscripts, List<ArrangementDto> arrangements,
-                           List<VersionDto> versions) {
+                           List<VersionDto> versions, List<TrashedFileDto> files) {
+    }
+
+    /**
+     * A file trashed on its own, with the version it goes back to.
+     */
+    public record TrashedFileDto(FileDtos.FileDto file, VersionDto version) {
     }
 }

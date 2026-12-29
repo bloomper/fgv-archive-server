@@ -51,6 +51,7 @@ import java.nio.file.StandardCopyOption;
 import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.time.Clock;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HexFormat;
@@ -63,8 +64,9 @@ import java.util.stream.Collectors;
 
 /**
  * The files of versions: adding them from finished uploads, with their type checked by content and their role and
- * instrument guessed from their names, editing, replacing, reordering and deleting them, and reading them for
- * downloads. The worker makes their text and previews afterwards.
+ * instrument guessed from their names, editing, replacing, reordering and trashing them, and reading them for
+ * downloads. The worker makes their text and previews afterwards. A file in the trash is not found by anything but
+ * restoring and deleting it.
  *
  * @author Anders Jacobsson
  * @since 1.0
@@ -87,12 +89,14 @@ public class FileService {
     private final UploadService uploadService;
     private final CallerService callerService;
     private final AuditService auditService;
+    private final Clock clock;
 
     @SuppressWarnings("java:S107")
     public FileService(final ArchiveFileRepository repository, final MaterialVersionRepository versionRepository,
                        final FileRoleRepository roleRepository, final InstrumentRepository instrumentRepository,
                        final FilePageRepository pageRepository, final FileStorage storage, final FileTypes types,
-                       final UploadService uploadService, final CallerService callerService, final AuditService auditService) {
+                       final UploadService uploadService, final CallerService callerService, final AuditService auditService,
+                       final Clock clock) {
         this.repository = repository;
         this.versionRepository = versionRepository;
         this.roleRepository = roleRepository;
@@ -103,6 +107,7 @@ public class FileService {
         this.uploadService = uploadService;
         this.callerService = callerService;
         this.auditService = auditService;
+        this.clock = clock;
     }
 
     /**
@@ -165,7 +170,7 @@ public class FileService {
 
         versionIds.forEach(id -> result.put(id, new ArrayList<>()));
         if (!versions.isEmpty()) {
-            for (final ArchiveFile file : repository.findByVersionInOrderByPositionAscIdAsc(versions).stream()
+            for (final ArchiveFile file : repository.findByVersionInAndTrashedAtIsNullOrderByPositionAscIdAsc(versions).stream()
                     .filter(file -> parts.isEmpty() || parts.matchesPart(file)).toList()) {
                 final MaterialVersion version = byId.get(file.getVersion().getId());
 
@@ -183,7 +188,7 @@ public class FileService {
     public Map<UUID, FileDto> byIds(final Collection<UUID> ids, final boolean canOpen) {
         final boolean editor = callerService.currentIfAny().map(Caller::isEditor).orElse(false);
 
-        return ids.isEmpty() ? Map.of() : repository.findByUuidIn(ids).stream()
+        return ids.isEmpty() ? Map.of() : repository.findByUuidInAndTrashedAtIsNull(ids).stream()
                 .map(file -> FileDtos.toDto(file, canOpen, editor))
                 .collect(Collectors.toMap(FileDto::id, Function.identity()));
     }
@@ -193,7 +198,7 @@ public class FileService {
         final Caller caller = callerService.current();
 
         caller.requireUser();
-        return repository.findByUuid(id)
+        return repository.findByUuidAndTrashedAtIsNull(id)
                 .filter(file -> MaterialDtos.sees(caller, file.getVersion()))
                 .map(file -> FileDtos.toDto(file, MaterialDtos.canOpen(caller, file.getVersion()), caller.isEditor()))
                 .orElse(null);
@@ -205,7 +210,7 @@ public class FileService {
      */
     @Transactional(readOnly = true)
     public StoredFile linkedPreview(final UUID id) {
-        return repository.findByUuid(id)
+        return repository.findByUuidAndTrashedAtIsNull(id)
                 .filter(found -> MaterialDtos.openToServices(found.getVersion()))
                 .map(this::stored)
                 .orElseThrow(() -> new ResourceNotFoundException("error.file.notFound", id));
@@ -221,14 +226,14 @@ public class FileService {
 
         if (!caller.isUser() && caller.isSpexifyService()) {
             // Spexify's service account opens the files of open arrangement versions only, as it lists them
-            return repository.findByUuid(id)
+            return repository.findByUuidAndTrashedAtIsNull(id)
                     .filter(found -> found.getVersion().getKind() == MaterialKind.ARRANGEMENT && MaterialDtos.openToServices(found.getVersion()))
                     .map(this::stored)
                     .orElseThrow(() -> new ResourceNotFoundException("error.file.notFound", id));
         }
         caller.requireUser();
 
-        final ArchiveFile file = repository.findByUuid(id)
+        final ArchiveFile file = repository.findByUuidAndTrashedAtIsNull(id)
                 .filter(found -> MaterialDtos.sees(caller, found.getVersion()))
                 .orElseThrow(() -> new ResourceNotFoundException("error.file.notFound", id));
 
@@ -249,7 +254,7 @@ public class FileService {
 
         caller.requireUser();
 
-        final ArchiveFile file = repository.findByUuid(id)
+        final ArchiveFile file = repository.findByUuidAndTrashedAtIsNull(id)
                 .filter(found -> MaterialDtos.sees(caller, found.getVersion()))
                 .orElseThrow(() -> new ResourceNotFoundException("error.file.notFound", id));
 
@@ -323,8 +328,8 @@ public class FileService {
     /**
      * EDITOR (an import, Spexipedia's docs/content-import.md, section 4). Adds a file received through the import API to
      * a version, as an upload is added: checked by content, with the role, instruments, desk and transposition given by
-     * name or guessed from the file name. A file with the same content already on the version is not added again;
-     * its id is returned instead. In a dry run only the type is checked.
+     * name or guessed from the file name. A file with the same content already on the version is not added again, nor
+     * one an editor has moved to the trash; its id is returned instead. In a dry run only the type is checked.
      */
     @Transactional
     public @Nullable UUID importFile(final UUID versionId, final Path source, final String name, final @Nullable String roleName,
@@ -335,7 +340,7 @@ public class FileService {
 
         final MaterialVersion version = version(versionId);
         final String checksum = sha256(source);
-        final ArchiveFile existing = version.getFiles().stream().filter(file -> checksum.equals(file.getChecksum())).findFirst().orElse(null);
+        final ArchiveFile existing = repository.findByVersion(version).stream().filter(file -> checksum.equals(file.getChecksum())).findFirst().orElse(null);
 
         if (existing != null) {
             return existing.getUuid();
@@ -469,14 +474,63 @@ public class FileService {
         return ordered.stream().map(file -> FileDtos.toDto(file, true, true)).toList();
     }
 
+    /**
+     * EDITOR. Moves a file to the trash, where it is hidden from every list, download, zip, link and search, or back to
+     * its place among its version's files. Its content stays where it is.
+     */
     @Transactional
-    public void delete(final UUID id) {
+    public FileDto trash(final UUID id, final boolean trashed) {
         callerService.current().requireEditor();
 
-        final ArchiveFile file = file(id);
+        final ArchiveFile file = trashed ? file(id) : anyFile(id);
 
+        if (!trashed && file.getTrashedAt() == null) {
+            return FileDtos.toDto(file, true, true);
+        }
+        file.setTrashedAt(trashed ? clock.instant() : null);
+        if (trashed) {
+            file.getVersion().getFiles().remove(file);
+        } else {
+            file.getVersion().getFiles().add(file);
+        }
+        auditService.record(trashed ? "TRASH" : "RESTORE", "FILE", file.getUuid(),
+                StoredText.of(trashed ? "audit.file.trash" : "audit.file.restore", file.getTitle()));
+        return FileDtos.toDto(file, !trashed, true);
+    }
+
+    /**
+     * ADMIN. Deletes a file in the trash, or one of a version in the trash, for good.
+     */
+    @Transactional
+    public void delete(final UUID id) {
+        callerService.current().requireAdmin();
+
+        final ArchiveFile file = anyFile(id);
+
+        if (!file.isInTrash()) {
+            throw new BadRequestException("error.delete.notTrashed");
+        }
         deleteAll(List.of(file));
         auditService.record("DELETE", "FILE", file.getUuid(), StoredText.of("audit.file.delete", file.getTitle()));
+    }
+
+    /**
+     * The files in the trash on their own, the latest first; those of versions in the trash are there with them. Without
+     * checking the caller, for the trash.
+     */
+    @Transactional(readOnly = true)
+    public List<ArchiveFile> trashed() {
+        return repository.findByTrashedAtIsNotNullOrderByTrashedAtDescIdDesc().stream()
+                .filter(file -> !file.getVersion().isInTrash())
+                .toList();
+    }
+
+    /**
+     * Every file of a version, also those in the trash.
+     */
+    @Transactional(readOnly = true)
+    public List<ArchiveFile> allOf(final MaterialVersion version) {
+        return repository.findByVersion(version);
     }
 
     /**
@@ -604,6 +658,10 @@ public class FileService {
     }
 
     private ArchiveFile file(final UUID id) {
+        return repository.findByUuidAndTrashedAtIsNull(id).orElseThrow(() -> new ResourceNotFoundException("error.file.notFound", id));
+    }
+
+    private ArchiveFile anyFile(final UUID id) {
         return repository.findByUuid(id).orElseThrow(() -> new ResourceNotFoundException("error.file.notFound", id));
     }
 

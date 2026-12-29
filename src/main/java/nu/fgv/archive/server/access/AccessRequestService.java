@@ -97,7 +97,7 @@ public class AccessRequestService {
         final AccessRequest request = new AccessRequest();
 
         for (final UUID id : input.fileIds()) {
-            final ArchiveFile file = fileRepository.findByUuid(id)
+            final ArchiveFile file = fileRepository.findByUuidAndTrashedAtIsNull(id)
                     .filter(found -> MaterialDtos.sees(caller, found.getVersion()))
                     .orElseThrow(() -> new BadRequestException("error.accessRequest.files"));
 
@@ -156,7 +156,7 @@ public class AccessRequestService {
     private static AccessRequestDto toDto(final AccessRequest request) {
         return new AccessRequestDto(request.getUuid(), request.getUserName(), request.getUserEmail(), request.getReason(),
                 request.getCreatedAt(), request.getHandledAt(), request.getHandledByName(),
-                request.getFiles().stream().map(file -> FileDtos.toDto(file, true, true)).toList());
+                request.getFiles().stream().filter(file -> file.getTrashedAt() == null).map(file -> FileDtos.toDto(file, true, true)).toList());
     }
 
     public record AccessRequestInput(List<UUID> fileIds, @Nullable String reason) {

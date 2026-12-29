@@ -418,6 +418,13 @@ public class SampleDataImporter {
         if (index == 1) {
             addFile(original, shared.get("scan"), "Skannat original", FileRole.SCAN, List.of(), 3);
         }
+        if (index == 0) {
+            // A file trashed on its own
+            final ArchiveFile wrong = addFile(original, shared.get("score"), "Fel fil", FileRole.OTHER, List.of(), 3);
+
+            wrong.setTrashedAt(clock.instant().minus(Duration.ofHours(5)));
+            original.getFiles().remove(wrong);
+        }
         if (revival != null) {
             final MaterialVersion rewrite = version(MaterialKind.MANUSCRIPT, manuscript, null,
                     "Nyuppsättning " + Objects.requireNonNullElse(revival.year(), 0), revival.id(), "manuscript-revival-" + index, true, false);

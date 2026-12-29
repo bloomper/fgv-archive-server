@@ -4,7 +4,7 @@ scalar Void
 type Query {
     "Anyone logged in. The caller and their roles."
     me: Me!
-    "USER. The start page texts, the upload limit, the restriction defaults and the longest share link."
+    "USER. The home page's texts, the upload limit, the restriction defaults and the longest share link."
     settings: Settings!
     "USER. The categories of the spex, with how many spex each."
     categories: [Category!]!
@@ -34,8 +34,8 @@ type Query {
     "EDITOR. Unpublished versions outside the trash (neither the version nor its manuscript or arrangement trashed) with files, or of a book (which may be recorded before it is scanned), oldest first: what waits to be published, e.g. after an import."
     unpublishedVersions: [Version!]!
     """
-    USER. Spex, manuscripts, numbers and arrangements whose titles, authors, arrangers, original songs or credits match, and
-    pages of files whose text matches. Text hits are only in files the caller may open. With parts, arrangements and text
+    USER. Spex, manuscripts, numbers and arrangements whose titles, authors, arrangers or original songs match, characters
+    whose names match, and pages of files whose text matches. A number's credits are Spexipedia's and are not searched. Text hits are only in files the caller may open. With parts, arrangements and text
     hits are narrowed to parts of those instruments or transpositions; with a key, arrangements to those with a version
     in it, whatever the spelling, and versions lists the arrangement versions in it (q may then be empty).
     """
@@ -138,7 +138,11 @@ type Mutation {
     fileReplace(id: ID!, uploadId: String!): File!
     "EDITOR. The files in the new order; files left out keep their order after them."
     filesReorder(versionId: ID!, ids: [ID!]!): [File!]!
-    "EDITOR. Deletes the file for good."
+    "EDITOR. Moves the file to the trash: it is hidden everywhere, also from editors, until it is restored."
+    fileTrash(id: ID!): File!
+    "EDITOR. Back to its place among its version's files."
+    fileRestore(id: ID!): File!
+    "ADMIN. Only a trashed file, or one of a version in the trash."
     fileDelete(id: ID!): Void
     "EDITOR. Shares the given versions (all their files) and files; expires after the given months, at most the settings' longest. The token is returned only here."
     shareLinkCreate(input: ShareLinkInput!): CreatedShareLink!
@@ -297,8 +301,17 @@ type Number {
     originalSong: String
     "The arrangement, when the caller sees it."
     arrangement: Arrangement
+    "The number's published recordings in Spexify, for users who also have access to Spexify; empty for others and while Spexify is unavailable."
+    spexifyTracks: [SpexifyTrack!]!
 }
 
+"A published track of a published album in Spexify; its page is the album's, /albums/<albumId>."
+type SpexifyTrack {
+    trackId: ID!
+    trackTitle: String!
+    albumId: ID!
+    albumTitle: String!
+}
 
 type Manuscript {
     id: ID!
@@ -610,6 +623,8 @@ input InstrumentInput {
 type SearchResult {
     spex: [Spex!]!
     manuscripts: [Manuscript!]!
+    "Characters whose name matches, each with the manuscripts it leads to."
+    characters: [CharacterHit!]!
     "Numbers whose title or original song match."
     numbers: [Number!]!
     "Arrangements whose arranger or description match."
@@ -618,6 +633,16 @@ type SearchResult {
     versions: [Version!]!
     "Pages whose text matches, best first."
     textHits: [TextHit!]!
+}
+
+"A character from Spexipedia, found by name."
+type CharacterHit {
+    id: ID!
+    name: String!
+    spexId: ID!
+    spex: Spex!
+    "The manuscripts of its spex' family (a revival has its original's) that the caller sees."
+    manuscripts: [Manuscript!]!
 }
 
 type TextHit {
@@ -762,6 +787,14 @@ type Trash {
     arrangements: [Arrangement!]!
     "Versions trashed on their own."
     versions: [Version!]!
+    "Files trashed on their own, the latest first; those of a trashed version are there with it."
+    files: [TrashedFile!]!
+}
+
+"A file in the trash, which nobody can open there, and the version it goes back to."
+type TrashedFile {
+    file: File!
+    version: Version!
 }
 
 type Storage {

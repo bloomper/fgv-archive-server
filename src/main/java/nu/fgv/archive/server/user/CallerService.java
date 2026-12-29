@@ -50,6 +50,7 @@ import java.util.concurrent.locks.ReentrantLock;
 public class CallerService {
 
     private static final String PREFIX = "ROLE_" + SecurityUtil.CLIENT_ID + "_";
+    private static final String SPEXIFY_USER = "ROLE_fgv-spexify_USER";
     private static final Duration LAST_SEEN_RESOLUTION = Duration.ofMinutes(10);
 
     private final AppUserRepository repository;
@@ -83,7 +84,8 @@ public class CallerService {
         final String username = firstText(jwt.getClaimAsString("preferred_username"), jwt.getClaimAsString("email"), subject);
 
         return new Caller(java.util.Objects.requireNonNull(subject), username == null ? subject : username,
-                firstText(jwt.getClaimAsString("name"), username), jwt.getClaimAsString("email"), roles);
+                firstText(jwt.getClaimAsString("name"), username), jwt.getClaimAsString("email"), roles,
+                authorities.contains(SPEXIFY_USER));
     }
 
     private static @Nullable String firstText(final @Nullable String... candidates) {
@@ -121,7 +123,7 @@ public class CallerService {
         final java.util.Set<Role> roles = java.util.EnumSet.copyOf(caller.roles());
 
         roles.addAll(java.util.List.of(Role.USER, Role.EDITOR));
-        return new Caller(caller.subject(), caller.username(), caller.displayName(), caller.email(), roles);
+        return new Caller(caller.subject(), caller.username(), caller.displayName(), caller.email(), roles, caller.spexifyUser());
     }
 
     /**

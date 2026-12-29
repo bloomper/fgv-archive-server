@@ -39,6 +39,7 @@ import lombok.Setter;
 import nu.fgv.archive.server.file.ArchiveFile;
 import nu.fgv.archive.server.util.AbstractAuditable;
 import nu.fgv.archive.server.util.Uuids;
+import org.hibernate.annotations.SQLRestriction;
 import org.jspecify.annotations.Nullable;
 
 import java.time.Instant;
@@ -141,7 +142,11 @@ public class MaterialVersion extends AbstractAuditable {
     @OrderBy("position")
     private List<InstrumentationEntry> instrumentation = new ArrayList<>();
 
+    /**
+     * The files outside the trash. Those in it are left out here, so that no list, zip, link or count shows them.
+     */
     @OneToMany(mappedBy = "version")
+    @SQLRestriction("trashed_at IS NULL")
     @OrderBy("position, id")
     private List<ArchiveFile> files = new ArrayList<>();
 

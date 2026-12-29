@@ -37,6 +37,7 @@ import nu.fgv.archive.server.util.AbstractAuditable;
 import nu.fgv.archive.server.util.Uuids;
 import org.jspecify.annotations.Nullable;
 
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -44,7 +45,8 @@ import java.util.UUID;
 
 /**
  * A file of a version, stored by id at {@code files/<version uuid>/<file uuid>.<extension>}, never by name, so edits
- * never move it. Downloads get its title as their name. Its text and preview are made by the worker.
+ * never move it. Downloads get its title as their name. Its text and preview are made by the worker. A file in the
+ * trash is hidden everywhere, also from editors, until it is restored.
  *
  * @author Anders Jacobsson
  * @since 1.0
@@ -153,6 +155,19 @@ public class ArchiveFile extends AbstractAuditable {
 
     @Column(name = "download_count", nullable = false)
     private int downloadCount;
+
+    /**
+     * When the file was moved to the trash on its own; a file whose version is in the trash has none.
+     */
+    @Column(name = "trashed_at")
+    private @Nullable Instant trashedAt;
+
+    /**
+     * Whether the file, or the version it belongs to, is in the trash.
+     */
+    public boolean isInTrash() {
+        return trashedAt != null || version.isInTrash();
+    }
 
     public String fileName() {
         return uuid + "." + extension;

@@ -121,8 +121,8 @@ public abstract class AbstractIntegrationTest {
     protected static final String TRUMPET = "00000000-0000-7000-8000-00000000c00b";
     protected static final String TROMBONE = "00000000-0000-7000-8000-00000000c00d";
     protected static final String ALTO_SAX = "00000000-0000-7000-8000-00000000c008";
-    protected static final WireMockServer SPEXIPEDIA = new WireMockServer(options().dynamicPort());
-    protected static final WireMockServer SPEXIFY = new WireMockServer(options().dynamicPort());
+    protected static final WireMockServer SPEXIPEDIA = new WireMockServer(options().bindAddress("127.0.0.1").dynamicPort());
+    protected static final WireMockServer SPEXIFY = new WireMockServer(options().bindAddress("127.0.0.1").dynamicPort());
     protected static final Path STORAGE = Path.of("build/integrationtest-data/archive").toAbsolutePath();
     private static final String REALM = "fgv";
     private static final JacksonJsonParser JSON = new JacksonJsonParser();

@@ -138,7 +138,11 @@ type Mutation {
     fileReplace(id: ID!, uploadId: String!): File!
     "EDITOR. The files in the new order; files left out keep their order after them."
     filesReorder(versionId: ID!, ids: [ID!]!): [File!]!
-    "EDITOR. Deletes the file for good."
+    "EDITOR. Moves the file to the trash: it is hidden everywhere, also from editors, until it is restored."
+    fileTrash(id: ID!): File!
+    "EDITOR. Back to its place among its version's files."
+    fileRestore(id: ID!): File!
+    "ADMIN. Only a trashed file, or one of a version in the trash."
     fileDelete(id: ID!): Void
     "EDITOR. Shares the given versions (all their files) and files; expires after the given months, at most the settings' longest. The token is returned only here."
     shareLinkCreate(input: ShareLinkInput!): CreatedShareLink!
@@ -762,6 +766,14 @@ type Trash {
     arrangements: [Arrangement!]!
     "Versions trashed on their own."
     versions: [Version!]!
+    "Files trashed on their own, the latest first; those of a trashed version are there with it."
+    files: [TrashedFile!]!
+}
+
+"A file in the trash, which nobody can open there, and the version it goes back to."
+type TrashedFile {
+    file: File!
+    version: Version!
 }
 
 type Storage {

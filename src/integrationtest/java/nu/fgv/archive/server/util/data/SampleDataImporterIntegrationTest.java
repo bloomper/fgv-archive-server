@@ -92,6 +92,7 @@ class SampleDataImporterIntegrationTest extends AbstractIntegrationTest {
                 .query(Long.class).single()).isGreaterThanOrEqualTo(3);
         assertThat(jdbcClient.sql("SELECT COUNT(*) FROM file_instrument GROUP BY file_id ORDER BY COUNT(*) DESC LIMIT 1")
                 .query(Long.class).single()).isEqualTo(2);
+        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM archive_file WHERE trashed_at IS NOT NULL").query(Long.class).single()).isEqualTo(1);
         assertThat(jdbcClient.sql("SELECT COUNT(*) FROM access_request").query(Long.class).single()).isEqualTo(2);
         assertThat(jdbcClient.sql("SELECT COUNT(*) FROM access_request WHERE handled_at IS NOT NULL AND handled_by_name IS NOT NULL")
                 .query(Long.class).single()).isEqualTo(1);

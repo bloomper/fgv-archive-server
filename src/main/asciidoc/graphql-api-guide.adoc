@@ -74,7 +74,9 @@ Users see published versions outside the trash, and a manuscript or arrangement 
 A version is restricted or not (defaults in ``Settings``); restricted files are listed, with ``canOpen: false``, but opened only by editors and through share links, and ``accessRequestCreate`` asks the editors for them by email.
 Editors list the requests (``accessRequests``, all, or with ``handled: false`` the open ones and ``handled: true`` the handled ones) and mark one handled, e.g. after sending a share link, or open again (``accessRequestHandle``); both are audited.
 At most one version is recommended; ``versionCopy`` starts a new version with the same fields and instrumentation.
-The trash holds manuscripts, arrangements and versions; admins empty it, which deletes the files.
+The trash (``trash``) holds manuscripts, arrangements, versions and single files; editors move things there and restore them, and only admins delete them for good, one by one or by emptying it, which deletes the files.
+A file trashed on its own (``fileTrash``) is hidden everywhere, also from editors: no list, download, zip, search, share link, access request or part count has it, nor what Spexify and Spexipedia read; ``fileRestore`` puts it back in its place, with its downloads and share links.
+A file replaced with ``fileReplace`` is not in the trash: its old content is gone.
 
 [[files]]
 == Files

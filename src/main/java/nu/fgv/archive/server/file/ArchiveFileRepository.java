@@ -35,16 +35,32 @@ import java.util.UUID;
  */
 public interface ArchiveFileRepository extends JpaRepository<ArchiveFile, Long> {
 
+    /**
+     * A file in or out of the trash, for restoring and deleting it. Everything else takes
+     * {@link #findByUuidAndTrashedAtIsNull}.
+     */
     Optional<ArchiveFile> findByUuid(UUID uuid);
 
-    List<ArchiveFile> findByUuidIn(Collection<UUID> uuids);
+    Optional<ArchiveFile> findByUuidAndTrashedAtIsNull(UUID uuid);
 
-    List<ArchiveFile> findByIdIn(Collection<Long> ids);
+    List<ArchiveFile> findByUuidInAndTrashedAtIsNull(Collection<UUID> uuids);
 
-    List<ArchiveFile> findByVersionInOrderByPositionAscIdAsc(Collection<MaterialVersion> versions);
+    List<ArchiveFile> findByIdInAndTrashedAtIsNull(Collection<Long> ids);
+
+    List<ArchiveFile> findByVersionInAndTrashedAtIsNullOrderByPositionAscIdAsc(Collection<MaterialVersion> versions);
 
     /**
-     * The files waiting for the worker that have attempts left.
+     * Every file of a version, also those in the trash.
+     */
+    List<ArchiveFile> findByVersion(MaterialVersion version);
+
+    /**
+     * The files in the trash on their own, the latest first.
+     */
+    List<ArchiveFile> findByTrashedAtIsNotNullOrderByTrashedAtDescIdDesc();
+
+    /**
+     * The files waiting for the worker that have attempts left; also those in the trash, so that a restored one is ready.
      */
     List<ArchiveFile> findByProcessingStatusAndProcessingAttemptsLessThanOrderByIdAsc(ProcessingStatus status, int attempts,
                                                                                       Pageable pageable);

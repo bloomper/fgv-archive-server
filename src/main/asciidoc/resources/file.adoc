@@ -10,8 +10,8 @@
 xref:../api-guide.adoc[Back to API guide]
 
 A file of a version, its first-page preview, and zips of versions and parts.
-Users reach the files of published versions outside the trash, and open those of versions that are not restricted; editors reach and open every file.
-`404 Not Found` when the file does not exist or the caller does not see it, `403 Forbidden` when it is restricted and the caller is not an editor.
+Users reach the files of published versions outside the trash, and open those of versions that are not restricted; editors reach and open every file but those trashed on their own.
+`404 Not Found` when the file does not exist, is in the trash or the caller does not see it, `403 Forbidden` when it is restricted and the caller is not an editor.
 
 [[file]]
 == File

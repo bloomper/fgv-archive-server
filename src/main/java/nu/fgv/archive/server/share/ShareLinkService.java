@@ -180,7 +180,7 @@ public class ShareLinkService {
             final List<Object[]> rows = downloadLogRepository.countByShareLinks(links.keySet());
             final Map<Long, ArchiveFile> files = new HashMap<>();
 
-            fileRepository.findByIdIn(rows.stream().map(row -> (Long) row[1]).toList()).forEach(file -> files.put(file.getId(), file));
+            fileRepository.findByIdInAndTrashedAtIsNull(rows.stream().map(row -> (Long) row[1]).toList()).forEach(file -> files.put(file.getId(), file));
             for (final Object[] row : rows) {
                 final ArchiveFile file = files.get((Long) row[1]);
 
@@ -235,7 +235,7 @@ public class ShareLinkService {
                     .orElseThrow(() -> new BadRequestException("error.shareLink.unpublished")));
         }
         for (final UUID id : fileIds) {
-            link.getFiles().add(fileRepository.findByUuid(id).filter(file -> file.getVersion().isListed())
+            link.getFiles().add(fileRepository.findByUuidAndTrashedAtIsNull(id).filter(file -> file.getVersion().isListed())
                     .orElseThrow(() -> new BadRequestException("error.shareLink.unpublished")));
         }
         link.setName(name);
@@ -388,12 +388,13 @@ public class ShareLinkService {
     }
 
     /**
-     * Every file a link opens, by version, of the published versions outside the trash.
+     * Every file a link opens, by version, of the published versions outside the trash. A file in the trash is not
+     * opened, nor its version shown for it alone.
      */
     private Map<UUID, List<ArchiveFile>> sharedFiles(final ShareLink link) {
         final Set<MaterialVersion> versions = new LinkedHashSet<>(link.getVersions());
 
-        link.getFiles().forEach(file -> versions.add(file.getVersion()));
+        link.getFiles().stream().filter(file -> file.getTrashedAt() == null).forEach(file -> versions.add(file.getVersion()));
 
         final Map<UUID, List<ArchiveFile>> result = new LinkedHashMap<>();
 

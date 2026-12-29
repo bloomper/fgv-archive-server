@@ -109,6 +109,34 @@ class ImportIntegrationTest extends AbstractIntegrationTest {
     }
 
     @Test
+    void aFileAnEditorTrashedIsNotAddedAgain() throws Exception {
+        final String number = number(SPEX_ID, "Ouvertyr");
+        final Path part = folder.resolve("Trumpet 1.pdf");
+
+        SampleFiles.music(part, "Ouvertyr", "Trumpet 1", 1, 1);
+
+        final Map<String, String> file = upload(part);
+        final Map<String, Object> arrangement = Map.of("sourceKey", "test:arr", "numberId", number);
+
+        batch(Map.of("arrangements", List.of(arrangement), "arrangementVersions", List.of(Map.of("sourceKey", "test:arr/v1",
+                "parentSourceKey", "test:arr", "label", "Original", "files", List.of(Map.of("file", file))))), false).response()
+                .path("importBatch.created").entity(Integer.class).isEqualTo(2);
+
+        final String fileId = jdbcClient.sql("SELECT uuid FROM archive_file").query(String.class).single();
+
+        graphQl(EDITOR).document("mutation($id: ID!) { fileTrash(id: $id) { id } }").variable("id", fileId).execute().errors().verify();
+        batch(Map.of("arrangementVersions", List.of(Map.of("sourceKey", "test:arr/v1", "parentSourceKey", "test:arr",
+                "label", "Band 2024", "files", List.of(Map.of("file", file))))), false).response()
+                .path("importBatch.updated").entity(Integer.class).isEqualTo(1);
+        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM archive_file").query(Integer.class).single()).isEqualTo(1);
+
+        // Forgetting the import takes the trashed file with its version
+        graphQlWithToken(serviceToken(MIGRATION)).document("mutation { importForget(sourcePrefix: \"test:\") }").execute()
+                .path("importForget").entity(Integer.class).isEqualTo(2);
+        assertThat(jdbcClient.sql("SELECT COUNT(*) FROM archive_file").query(Integer.class).single()).isZero();
+    }
+
+    @Test
     void aDocumentMayBelongToNoSpex() {
         final String doc = batch(Map.of("documents", List.of(Map.of("sourceKey", "test:songbook", "kind", "Sånghäfte", "title", "Sånghäfte 2001"))), false)
                 .response()

@@ -178,7 +178,7 @@ public class SearchService {
         }
 
         final List<Object[]> rows = pageRepository.search(fullText, MAX_TEXT_HITS * 4);
-        final Map<Long, ArchiveFile> files = fileRepository.findByIdIn(rows.stream().map(row -> ((Number) row[0]).longValue()).toList())
+        final Map<Long, ArchiveFile> files = fileRepository.findByIdInAndTrashedAtIsNull(rows.stream().map(row -> ((Number) row[0]).longValue()).toList())
                 .stream().collect(Collectors.toMap(ArchiveFile::getId, Function.identity()));
         final List<String> words = words(q);
         final List<TextHitDto> hits = new ArrayList<>();

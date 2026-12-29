@@ -23,19 +23,22 @@ import nu.fgv.archive.server.file.FileDtos.FileDto;
 import nu.fgv.archive.server.file.FilePageRepository;
 import nu.fgv.archive.server.file.PartFilter;
 import nu.fgv.archive.server.material.ArrangementRepository;
+import nu.fgv.archive.server.material.ManuscriptRepository;
 import nu.fgv.archive.server.material.MaterialDtos;
 import nu.fgv.archive.server.material.MaterialDtos.ArrangementDto;
 import nu.fgv.archive.server.material.MaterialDtos.ManuscriptDto;
 import nu.fgv.archive.server.material.MaterialDtos.VersionDto;
-import nu.fgv.archive.server.material.ManuscriptRepository;
 import nu.fgv.archive.server.material.MaterialService;
 import nu.fgv.archive.server.material.MaterialVersion;
 import nu.fgv.archive.server.material.MusicKey;
 import nu.fgv.archive.server.number.NumberService;
 import nu.fgv.archive.server.number.NumberService.NumberDto;
 import nu.fgv.archive.server.number.SpexNumberRepository;
+import nu.fgv.archive.server.spex.SpexCharacter;
+import nu.fgv.archive.server.spex.SpexCharacterRepository;
 import nu.fgv.archive.server.spex.SpexDto;
 import nu.fgv.archive.server.spex.SpexService;
+import nu.fgv.archive.server.spex.SpexService.CharacterDto;
 import nu.fgv.archive.server.user.Caller;
 import nu.fgv.archive.server.user.CallerService;
 import org.jspecify.annotations.Nullable;
@@ -47,13 +50,16 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 
 /**
- * Search across the archive (product spec 5.1): spex by title and year, manuscripts by title and authors, numbers by
- * title, original song and credits, arrangements by arranger and description, and the text of files with MySQL's
- * full-text index, page by page. Text hits are only in files the caller may open, so restricted text is never shown to
+ * Search across the archive (product spec 5.1): spex by title and year, manuscripts by title and authors, characters by
+ * name, which lead to the manuscripts of their spex, numbers by title and original song, arrangements by arranger and
+ * description, and the text of files with MySQL's full-text index, page by page. A number's credits are Spexipedia's
+ * and are not searched here. Text hits are only in files the caller may open, so restricted text is never shown to
  * those who may not read it.
  *
  * @author Anders Jacobsson
@@ -74,19 +80,23 @@ public class SearchService {
     private final ManuscriptRepository manuscriptRepository;
     private final ArrangementRepository arrangementRepository;
     private final SpexNumberRepository numberRepository;
+    private final SpexCharacterRepository characterRepository;
     private final FilePageRepository pageRepository;
     private final ArchiveFileRepository fileRepository;
     private final MaterialService materialService;
     private final CallerService callerService;
 
+    @SuppressWarnings("java:S107")
     public SearchService(final SpexService spexService, final ManuscriptRepository manuscriptRepository,
                          final ArrangementRepository arrangementRepository, final SpexNumberRepository numberRepository,
+                         final SpexCharacterRepository characterRepository,
                          final FilePageRepository pageRepository, final ArchiveFileRepository fileRepository,
                          final MaterialService materialService, final CallerService callerService) {
         this.spexService = spexService;
         this.manuscriptRepository = manuscriptRepository;
         this.arrangementRepository = arrangementRepository;
         this.numberRepository = numberRepository;
+        this.characterRepository = characterRepository;
         this.pageRepository = pageRepository;
         this.fileRepository = fileRepository;
         this.materialService = materialService;
@@ -143,7 +153,7 @@ public class SearchService {
                 .limit(MAX_RESULTS).toList();
 
         if (q.length() < 2) {
-            return new SearchResultDto(List.of(), List.of(), List.of(), List.of(), versions, List.of());
+            return new SearchResultDto(List.of(), List.of(), List.of(), List.of(), List.of(), versions, List.of());
         }
 
         final String pattern = "%" + q.toLowerCase(Locale.ROOT).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%";
@@ -163,7 +173,22 @@ public class SearchService {
                         .anyMatch(version -> !version.isInTrash() && MaterialDtos.sees(caller, version) && MaterialService.matches(version, key, parts)))
                 .limit(MAX_RESULTS).map(MaterialDtos::toDto).toList();
 
-        return new SearchResultDto(spex, manuscripts, numbers, arrangements, versions, textHits(q, caller, parts));
+        return new SearchResultDto(spex, manuscripts, characters(pattern), numbers, arrangements, versions, textHits(q, caller, parts));
+    }
+
+    /**
+     * Characters by name, of the spex in the copy. Their names are shown to everyone, as on the spex' page; the
+     * manuscripts they lead to are those the caller sees ({@link MaterialService#manuscriptsOf}).
+     */
+    private List<CharacterDto> characters(final String pattern) {
+        final List<SpexCharacter> found = characterRepository.search(pattern);
+        final Set<UUID> known = spexService.byIds(found.stream().map(SpexCharacter::getSpexId).distinct().toList()).keySet();
+
+        return found.stream()
+                .filter(character -> known.contains(character.getSpexId()))
+                .limit(MAX_RESULTS)
+                .map(character -> new CharacterDto(character.getUuid(), character.getSpexId(), character.getName(), character.getPosition()))
+                .toList();
     }
 
     private static boolean contains(final @Nullable String text, final String q) {
@@ -204,7 +229,8 @@ public class SearchService {
         return hits;
     }
 
-    public record SearchResultDto(List<SpexDto> spex, List<ManuscriptDto> manuscripts, List<NumberDto> numbers,
+    public record SearchResultDto(List<SpexDto> spex, List<ManuscriptDto> manuscripts,
+                                  List<CharacterDto> characters, List<NumberDto> numbers,
                                   List<ArrangementDto> arrangements, List<VersionDto> versions,
                                   List<TextHitDto> textHits) {
     }

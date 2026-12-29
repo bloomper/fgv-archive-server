@@ -102,8 +102,10 @@ Each instrument has a ``defaultTransposition``, kept by admins.
 [[search]]
 == Search
 
-``search`` looks in titles, authors, arrangers, original songs, credits and numbers, and in the text of files with MySQL's full-text index, page by page, so a hit shows its page.
+``search`` looks in titles, authors, arrangers, original songs, characters and numbers, and in the text of files with MySQL's full-text index, page by page, so a hit shows its page.
 Text hits are only in files the caller may open.
+A character (``characters``) comes with the manuscripts of its spex that the caller sees.
+A number's credits are Spexipedia's and are not searched here.
 
 [[share_links]]
 == Share links

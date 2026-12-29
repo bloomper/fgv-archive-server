@@ -17,6 +17,7 @@
 package nu.fgv.archive.server.spex;
 
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
 
 import java.util.Collection;
 import java.util.List;
@@ -26,6 +27,12 @@ import java.util.UUID;
 public interface SpexCharacterRepository extends JpaRepository<SpexCharacter, Long> {
 
     Optional<SpexCharacter> findByUuid(UUID uuid);
+
+    /**
+     * Characters whose name contains the text, regardless of case.
+     */
+    @Query("SELECT c FROM SpexCharacter c WHERE c.retired = false AND LOWER(c.name) LIKE :pattern ESCAPE '\\' ORDER BY c.name, c.id")
+    List<SpexCharacter> search(String pattern);
 
     List<SpexCharacter> findBySpexIdInAndRetiredFalseOrderByPositionAscIdAsc(Collection<UUID> spexIds);
 }

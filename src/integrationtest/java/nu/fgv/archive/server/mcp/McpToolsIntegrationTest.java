@@ -17,6 +17,7 @@
 package nu.fgv.archive.server.mcp;
 
 import nu.fgv.archive.server.AbstractIntegrationTest;
+import nu.fgv.archive.server.spex.FeedChange;
 import nu.fgv.archive.server.util.data.SampleFiles;
 import org.jspecify.annotations.Nullable;
 import org.junit.jupiter.api.Test;
@@ -35,6 +36,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -166,6 +168,16 @@ class McpToolsIntegrationTest extends AbstractIntegrationTest {
         assertThat(hit.get("version").get("id").asString()).isEqualTo(ids.get(0));
         assertThat(hit.get("material").get("kind").asString()).isEqualTo("MANUSCRIPT");
         assertThat(hit.get("material").get("spex").get("title").asString()).isEqualTo("Cleopatra");
+
+        final UUID characterId = UUID.randomUUID();
+
+        sync.applyAll(List.of(new FeedChange("1", "CHARACTER", characterId, "UPSERT", null, null, null, null, null,
+                new FeedChange.Character(characterId, UUID.fromString(SPEX_ID), "Ormtjusaren", 1, false), null)));
+
+        final JsonNode character = ok(VIEWER, "search_archive", args("query", "ormtjusaren")).get("characters").get(0);
+
+        assertThat(character.get("spex").get("id").asString()).isEqualTo(SPEX_ID);
+        assertThat(character.get("manuscripts").get(0).get("title").asString()).isEqualTo("Cleopatra");
 
         final JsonNode spex = ok(VIEWER, "list_spex", args()).get("items");
 
